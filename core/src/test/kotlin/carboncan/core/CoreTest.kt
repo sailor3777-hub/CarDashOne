@@ -1,0 +1,225 @@
+package carboncan.core
+
+import org.junit.Assert.*
+import org.junit.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.util.Random
+import java.util.zip.GZIPInputStream
+
+class FakeClock : Clock { var t = 1_000_000L; override fun now() = t; override fun sleep(ms: Long) { t += maxOf(ms, 0) } }
+
+class CoreTest {
+    @get:org.junit.Rule val limit: org.junit.rules.Timeout = org.junit.rules.Timeout.seconds(20)
+    private val dbc = Dbc.tesla()
+    private val kona = PollProfile.load(Car.KONA)
+    private val id4 = PollProfile.load(Car.ID4)
+    private val song = PollProfile.load(Car.SONG)
+
+    /* ---- DBC ---- */
+    @Test fun `вся база загружена без потерь`() {
+        val text = resource("Model3CAN.dbc").toString(Charsets.ISO_8859_1)
+        assertEquals(text.lineSequence().count { it.trimStart().startsWith("SG_ ") }, dbc.signalCount)
+        assertEquals(text.lineSequence().count { it.startsWith("BO_ ") }, dbc.messages.size)
+    }
+    @Test fun `известный кадр 0x132`() {
+        val d = byteArrayOf(0x40, 0x8F.toByte(), 0x18, 0xFC.toByte(), 0, 0, 0, 0)          // 0x8F40, −1000
+        val v = dbc.messages[0x132]!!.decode(d)
+        assertEquals(366.72, v["BattVoltage132"]!!, 1e-9); assertEquals(100.0, v["SmoothBattCurrent132"]!!, 1e-9)
+    }
+    @Test fun `каждый сигнал базы кодируется и читается обратно на границах`() {
+        for (m in dbc.messages.values) for (s in m.signals) if (s.len < 53) {
+            val top = if (s.signed) (1L shl (s.len - 1)) - 1 else (1L shl s.len) - 1
+            for (raw in setOf(0L, 1L, top, if (s.signed) -top - 1 else top / 2)) {
+                if (raw > top) continue
+                val d = ByteArray(64); s.store(d, raw * s.scale + s.offset)
+                assertEquals("${m.name}.${s.name}", raw * s.scale + s.offset, s.value(d)!!, Math.abs(s.scale) * .01 + 1e-9)
+            }
+        }
+    }
+    @Test fun `порядок Motorola, короткий кадр и мультиплексор`() {
+        val x = Dbc.parse("BO_ 5 X: 3 N\n SG_ A : 7|16@0+ (1,0) [0|0] \"\" R\n SG_ B : 3|12@0- (1,0) [0|0] \"\" R\n").messages[5]!!
+        val d = byteArrayOf(0x12, 0x34, 0)
+        assertEquals(0x1234.toDouble(), x.decode(d)["A"]!!, 0.0); assertEquals(0x234.toDouble(), x.decode(d)["B"]!!, 0.0)
+        assertTrue(dbc.messages[0x132]!!.decode(byteArrayOf(1, 2)).keys == setOf("BattVoltage132"))
+        val b = dbc.messages[0x332]!!
+        assertFalse("BattBrickTempMax332" in b.decode(b.encode(mapOf("BattBrickMultiplexer332" to 1.0))))
+    }
+
+    /* ---- протокол ---- */
+    private class Bytes(val d: ByteArray, val clock: FakeClock, val step: () -> Int) : Link {
+        var i = 0
+        override fun write(b: ByteArray) {}
+        override fun read(buf: ByteArray, timeoutMs: Long): Int { if (i >= d.size) { clock.sleep(timeoutMs); return 0 }; val n = minOf(step(), d.size - i, buf.size); d.copyInto(buf, 0, i, i + n); i += n; return n }
+    }
+    private fun lines(d: ByteArray, step: () -> Int): List<String> {
+        val c = FakeClock(); val e = Elm(Bytes(d, c, step), c, CommandGuard(null))
+        return generateSequence { e.nextLine(10) }.toList()
+    }
+    @Test fun `строки собираются при любом разрыве пакета`() {
+        val text = "132408F18FC00000000\r257 11 22\r\nBUFFER FULL\r\r>"
+        val want = listOf("132408F18FC00000000", "2571122", "BUFFERFULL", ">")
+        for (n in 1..text.length) assertEquals(want, lines(text.toByteArray()) { n })
+        assertEquals(0x132, Elm.frame(want[0], 0)!!.id); assertEquals(2, Elm.frame(want[1], 0)!!.data.size); assertNull(Elm.frame(want[2], 0))
+    }
+    @Test fun `случайные байты не роняют парсер`() {
+        val rnd = Random(7)
+        repeat(300) { val d = ByteArray(400).also(rnd::nextBytes); for (l in lines(d) { 1 + rnd.nextInt(40) }) { Elm.frame(l, 0); IsoTp.assemble(listOf(l, l), "7EC") } }
+    }
+    private fun refused(g: CommandGuard, vararg c: String) = c.forEach { x -> try { g.check(x); fail("пропущено: $x") } catch (_: ForbiddenCommand) {} }
+    @Test fun `белый список Tesla не пускает данные в шину`() {
+        val g = CommandGuard(null)
+        refused(g, "0100", "220101", "3E00", "ATSP0", "ATSH7E4", "ATCSM0", "ATCAF1", "STCMM1", "STPX", "ATMA\r220101", "stm", "ATCRA999", "STFAP132,7F", "", "04")
+        for (c in listOf("STM", "ATMA", "STFAP132,7FF", "ATCRA257")) g.check(c)
+    }
+    @Test fun `белый список Kona пускает только профиль`() {
+        val g = CommandGuard(kona)
+        refused(g, "220101"); g.check("ATSH7E4"); g.check("220101")
+        refused(g, "04", "1003", "1101", "14FFFFFF", "2701", "2E0101", "2F0101", "3101", "3E00", "0100", "220100", "2102", "220107", "ATSH7DF", "ATSH7E0", "ATCRA000", "ATSP7", "ATFCSH7E4", "ATSP0", "STM", "2201011")
+        refused(g, "ATSH7E0"); g.check("ATSH7B3"); refused(g, "220101"); g.check("220100")
+    }
+    @Test fun `белый список ID4 и Song Plus`() {
+        val g = CommandGuard(id4); refused(g, "221E3D"); g.check("ATSP7"); g.check("ATCP17"); g.check("ATSHFC007B"); g.check("ATFCSH17FC007B"); g.check("221E3D")
+        refused(g, "22295A", "2E1E3D", "1003", "ATSHDB33F1", "ATSH7E7", "ATCP18", "ATFCSH18DB33F1", "ATFCSD310000", "31010203"); g.check("ATSHFC0076"); g.check("22295A"); refused(g, "221E3D")
+        val b = CommandGuard(song); b.check("ATSH7E7"); b.check("220005"); b.check("ATCRA151"); refused(b, "2E1FFC1027983A", "2701", "31012008", "1003", "190209", "ATSP7", "ATSHFC007B", "ATCRA7EC", "220006")
+    }
+    @Test fun `профиль с записью не загружается`() {
+        for (bad in listOf("2E0101", "04", "1003")) try { PollProfile(listOf(PollRequest("7E4", "7EC", bad, 0, emptyList()))); fail(bad) } catch (_: IllegalArgumentException) {}
+        for ((tx, rx) in listOf("7DF" to "7E8X", "18DB33F1" to "18DAF110", "17FC007B" to "7EC")) try { PollProfile(listOf(PollRequest(tx, rx, "220101", 0, emptyList()))); fail(tx) } catch (_: IllegalArgumentException) {}
+    }
+    @Test fun `длинный ответ, потеря кадра и отказ`() {
+        val ok = listOf("7EC100A620101AABBCC", "7EC2111223344AAAAAA")
+        assertArrayEquals(byteArrayOf(0x62, 1, 1, 0xAA.toByte(), 0xBB.toByte(), 0xCC.toByte(), 0x11, 0x22, 0x33, 0x44), IsoTp.assemble(ok, "7EC"))
+        assertNull(IsoTp.assemble(ok.take(1), "7EC")); assertNull(IsoTp.assemble(listOf(ok[0], "7EC2211223344AAAAAA"), "7EC")); assertNull(IsoTp.assemble(ok, "7BB")); assertNull(IsoTp.assemble(listOf("NODATA"), "7EC"))
+        val r = kona.requests[0]
+        assertNull(r.payload(IsoTp.assemble(listOf("7EC037F2231AAAAAAAA"), "7EC")!!))
+    }
+
+    /* ---- полный путь ---- */
+    private class Rig(val car: Car, bus: Car?, stn: Boolean, dbc: Dbc) {
+        val clock = FakeClock(); var tab = 0; val frames = ArrayList<CanFrame>()
+        val env = Env(clock, Store(clock), Status()) { frames += it }
+        val link = DemoLink(bus, clock, stn, dbc) { tab }
+        val model = Model(car, env, Counters(since = "19.12"))
+        val session = if (car == Car.TESLA) TeslaSession(link, env, dbc) else PollSession(link, env, PollProfile.load(car), dbc)
+        private var next = 0L
+        fun run(sec: Double, each: () -> Unit = {}) { env.tab = tab; val end = clock.now() + (sec * 1000).toLong(); session.run { if (clock.now() >= next) { next = clock.now() + 100; model.tick(); each() }; clock.now() >= end } }
+        val start = clock.now()
+        fun world(car: Car) = World.at(car, (clock.now() - start) / 1000.0, tab == 1)
+        fun num(k: String) = model.state()[k] as Double?
+    }
+    private fun save(name: String, r: Rig, car: Car) { val f = File(System.getProperty("out") ?: return); f.mkdirs(); File(f, "$name.json").writeText(Json.write(r.model.state() + ("car" to car.id) + ("phase" to r.env.status.phase.name))) }
+
+    @Test fun `Tesla через быстрые фильтры`() {
+        val r = Rig(Car.TESLA, Car.TESLA, true, dbc); var worst = 0.0; var n = 0
+        r.run(8.0) { r.model.speed?.let { n++; worst = maxOf(worst, Math.abs(it - r.world(Car.TESLA).v)) } }
+        assertEquals(Phase.LIVE, r.env.status.phase); assertTrue(n > 60); assertTrue("ошибка скорости $worst", worst < 1.5)
+        assertEquals(r.world(Car.TESLA).p, r.num("p")!!, 4.0); assertEquals(71.0, r.num("soc")!!, .06); assertEquals(8.0, r.num("d")!!, 2.1)
+        assertEquals(68.0, r.num("reg")!!, .1); assertEquals(0.0, r.env.status.lossPercent!!, 0.0); assertTrue(r.link.sent.none(Elm::isHex))
+        assertTrue("знак тока", r.model.counters.sign > 0); save("tesla-0", r, Car.TESLA)
+    }
+    @Test fun `Tesla через простой клон`() {
+        val r = Rig(Car.TESLA, Car.TESLA, false, dbc); r.run(8.0)
+        assertFalse(r.env.status.fastFilters); assertEquals(r.world(Car.TESLA).v, r.num("v")!!, 12.0); assertNotNull(r.num("soc")); assertNotNull(r.num("max")); assertTrue(r.link.sent.none(Elm::isHex))
+    }
+    @Test fun `Tesla зарядка и статистика`() {
+        val r = Rig(Car.TESLA, Car.TESLA, true, dbc); r.tab = 1; r.run(36.0)
+        assertEquals(true, r.model.state()["charging"]); assertEquals(2, r.model.state()["mode"]); assertTrue(r.num("ebat")!! > .5); assertEquals(.93, r.num("ebat")!! / r.num("ein")!!, .02); save("tesla-1", r, Car.TESLA)
+        val q = Rig(Car.TESLA, Car.TESLA, true, dbc); q.tab = 2; q.run(5.0); @Suppress("UNCHECKED_CAST") val s = q.model.state()["stats"] as List<List<Double?>>
+        assertEquals(listOf(3120.4, 8410.7, 4875.2, 16406.3, 16120.6), s[0].map { Math.round(it!! * 10) / 10.0 }); assertEquals(70.6, s[1][4]!!, .1); assertTrue(s[3].all { it == null }); save("tesla-2", q, Car.TESLA)
+    }
+    @Test fun `адаптер без молчаливого режима не допускается к Tesla`() {
+        val r = Rig(Car.TESLA, Car.TESLA, true, dbc); r.link.silentKnown = false
+        try { r.run(5.0); fail() } catch (e: SessionEnd) { assertEquals(Phase.UNSAFE, e.phase) }
+        assertTrue(r.link.sent.none { it == "STM" || it == "ATMA" })
+    }
+    @Test fun `Kona на простом клоне`() {
+        val r = Rig(Car.KONA, Car.KONA, false, dbc); r.run(20.0)
+        assertEquals(Phase.LIVE, r.env.status.phase); assertEquals(r.world(Car.KONA).v, r.num("v")!!, 3.0); assertEquals(71.0, r.num("soc")!!, 0.0); assertEquals(20.0, r.num("d")!!, 0.0)
+        assertEquals(.0149, r.model.counters.rpmFactor, .0004); assertEquals(90.0, r.num("reg")!!, 0.0)
+        val first = r.link.sent.indexOfFirst(Elm::isHex); assertTrue(r.link.sent.indexOf("ATMA") in 0 until first); save("kona-0", r, Car.KONA)
+        assertTrue(r.link.sent.filter(Elm::isHex).all { c -> kona.requests.any { it.cmd == c } })
+        r.tab = 2; save("kona-2", r, Car.KONA)
+        val q = Rig(Car.KONA, Car.KONA, false, dbc); q.tab = 1; q.run(38.0); assertEquals(2, q.model.state()["mode"]); assertTrue(q.model.counters.dc > .3); assertEquals(0.0, q.model.counters.ac, 0.0); save("kona-1", q, Car.KONA)
+    }
+    @Test fun `в Tesla ни один профиль не отправляет запросов`() {
+        for (car in Car.entries - Car.TESLA) for (stn in listOf(true, false)) {
+            val r = Rig(car, Car.TESLA, stn, dbc)
+            try { r.run(10.0); fail() } catch (e: SessionEnd) { assertEquals(Phase.WRONG_CAR, e.phase) }
+            assertTrue(r.link.sent.none { Elm.isHex(it) || it.startsWith("ATSH") })
+        }
+    }
+    private fun asked(r: Rig) = r.link.sent.filter(Elm::isHex).toSet()
+    @Test fun `ID4 с длинными адресами`() {
+        val r = Rig(Car.ID4, Car.ID4, false, dbc); r.run(25.0)
+        assertEquals(Phase.LIVE, r.env.status.phase); assertEquals(r.world(Car.ID4).v, r.num("v")!!, 5.0); assertEquals(71.0, r.num("soc")!!, .5); assertEquals(8.0, r.num("d")!!, 1.0); assertEquals(110.0, r.num("reg")!!, 8.0)
+        assertEquals(id4.requests.map { it.cmd }.toSet(), asked(r)); assertTrue(r.frames.any { it.id == 0x17FE007B })
+        @Suppress("UNCHECKED_CAST") val s = r.model.state()["stats"] as List<List<Double?>>
+        assertEquals(9120.5, s[0][0]!!, .01); assertEquals(8870.2, s[0][1]!!, .01); assertEquals(14.2, s[3][3]!!, .01); assertTrue(s.drop(1).flatten().all { it != null }); save("id4-0", r, Car.ID4); save("id4-2", r, Car.ID4)
+        val q = Rig(Car.ID4, Car.ID4, false, dbc); q.tab = 1; q.run(38.0); assertEquals(true, q.model.state()["charging"]); assertEquals(2, q.model.state()["mode"]); assertTrue(q.model.counters.dc > .4); save("id4-1", q, Car.ID4)
+        val w = Rig(Car.ID4, Car.ID4, false, dbc); w.link.longAddresses = false
+        try { w.run(10.0); fail() } catch (e: SessionEnd) { assertEquals(Phase.WEAK, e.phase) }; assertTrue(asked(w).isEmpty())
+    }
+    @Test fun `Song Plus в шумной шине не принят за Tesla`() {
+        for (hybrid in listOf(false, true)) {
+            val r = Rig(Car.SONG, Car.SONG, false, dbc); r.link.hybrid = hybrid; r.run(40.0)
+            assertEquals(Phase.LIVE, r.env.status.phase); assertEquals(r.world(Car.SONG).v, r.num("v")!!, 6.0); assertEquals(71.0, r.num("soc")!!, 0.0); assertEquals(6.0, r.num("d")!!, 1.0); assertNull(r.num("reg"))
+            @Suppress("UNCHECKED_CAST") val od = r.model.state()["od"] as List<Double?>
+            assertEquals(28400.0, od[0]!!, .1); assertEquals(61.0, od[1]!!, 0.0)
+            @Suppress("UNCHECKED_CAST") val s = r.model.state()["stats"] as List<List<Double?>>
+            assertTrue("$s", s.drop(1).flatten().all { it != null }); assertEquals(97.6, s[3][4]!!, .05); save("song-0", r, Car.SONG); save("song-2", r, Car.SONG)
+        }
+        val q = Rig(Car.SONG, Car.SONG, false, dbc); q.tab = 1; q.run(30.0); assertEquals(true, q.model.state()["charging"]); assertTrue(q.num("kw")!! > 40); assertTrue(q.model.counters.dc > .2); save("song-1", q, Car.SONG)
+    }
+    @Test fun `Song Plus сам находит знак тока`() {
+        for (flip in listOf(false, true)) {
+            val r = Rig(Car.SONG, Car.SONG, false, dbc); r.link.flipped = flip; r.run(40.0)
+            assertEquals("знак ${r.model.counters.sign}", flip, r.model.counters.sign < 0); assertEquals(r.world(Car.SONG).p, r.num("p")!!, 25.0)
+        }
+    }
+    @Test fun `Song Plus засыпает и просыпается по голосу шины`() {
+        val r = Rig(Car.SONG, Car.SONG, false, dbc); val t0 = r.clock.now(); var slept = false
+        r.link.mangle = { _, l -> if (r.link.carOn) l else listOf("NO DATA") }
+        r.run(150.0) { r.link.carOn = r.clock.now() - t0 !in 10_000..120_000; if (r.env.status.phase == Phase.SLEEP) slept = true }
+        assertTrue(r.env.status.phase == Phase.LIVE); assertTrue("не уснул", slept)
+    }
+    @Test fun `Kona переживает потери, отказы и ожидание`() {
+        val r = Rig(Car.KONA, Car.KONA, false, dbc); var i = 0
+        r.link.mangle = { _, l -> when (i++ % 5) { 1 -> l.filterIndexed { k, _ -> k != 2 }; 2 -> listOf("NO DATA"); 3 -> listOf("7EC037F2278AAAAAAAA") + l; else -> l } }
+        r.run(20.0); assertEquals(Phase.LIVE, r.env.status.phase); assertEquals(r.world(Car.KONA).v, r.num("v")!!, 12.0)
+    }
+    @Test fun `выключенную Kona перестаём опрашивать и просыпаемся сами`() {
+        val r = Rig(Car.KONA, Car.KONA, false, dbc); var asleep = 0; var quiet = -1
+        r.link.carOn = false; val t0 = r.clock.now()
+        r.run(130.0) { if (r.env.status.phase == Phase.SLEEP) { val n = r.link.sent.count(Elm::isHex); if (quiet < 0) quiet = n; assertEquals(quiet, n); asleep++ }; if (r.clock.now() - t0 > 100_000) r.link.carOn = true }
+        assertTrue("не уснул", asleep > 0); assertEquals(Phase.LIVE, r.env.status.phase); assertTrue(r.link.sent.count(Elm::isHex) > quiet)
+    }
+    @Test fun `переподключение к адаптеру, который остался слушать шину`() {
+        for (stn in listOf(true, false)) {
+            val r = Rig(Car.TESLA, Car.TESLA, stn, dbc)
+            r.link.write("ATMA\r".toByteArray()); r.run(4.0)
+            assertEquals(Phase.LIVE, r.env.status.phase); assertEquals("быстрые фильтры", stn, r.env.status.fastFilters); assertNotNull(r.num("v"))
+        }
+    }
+    @Test fun `молчащая шина и старые значения`() {
+        val r = Rig(Car.TESLA, null, true, dbc); r.run(6.0); assertEquals(Phase.SILENT, r.env.status.phase); assertNull(r.num("v")); assertNull(r.num("p"))
+        val c = FakeClock(); val s = Store(c); s.put("x", 5.0); assertEquals(5.0, s["x"]!!, 0.0); c.t += 31_000; assertNull(s["x"])
+    }
+    @Test fun `пропуск данных не интегрируется`() {
+        val c = FakeClock(); val e = Env(c, Store(c), Status()); val m = Model(Car.KONA, e, Counters())
+        fun put() { e.store.put("pack_voltage", 360.0, 60_000); e.store.put("pack_current", -100.0, 60_000) }
+        put(); m.tick(); repeat(10) { c.t += 1000; put(); m.tick() }
+        assertEquals(36.0 * 10 / 3600, m.counters.regen, 1e-9); c.t += 20_000; m.tick(); assertEquals(36.0 * 10 / 3600, m.counters.regen, 1e-9)
+    }
+    @Test fun `лог читается обратно и даёт те же значения`() {
+        val c = FakeClock(); val b = ByteArrayOutputStream(); val log = FrameLog(b, c, 1_700_000_000_000); val w = Rig(Car.TESLA, Car.TESLA, true, dbc); w.run(3.0)
+        for (f in w.frames) log.add(CanFrame(f.id, f.data, c.t++)); log.marker(1); log.close()
+        val back = FrameLog.read(GZIPInputStream(ByteArrayInputStream(b.toByteArray())).reader().readText()).toList()
+        assertEquals(w.frames.size, back.size); for ((x, y) in w.frames zip back) { assertEquals(x.id, y.id); assertArrayEquals(x.data, y.data) }
+    }
+    @Test fun `JSON туда и обратно`() {
+        val t = """{"a":[1,-2.5,null,true],"b":{"c":"кав\"ычка\n"}}"""; assertEquals(Json.parse(t), Json.parse(Json.write(Json.parse(t))))
+        for (bad in listOf("{", "[1,", "{\"a\"}", "tru", "1 2", "")) try { Json.parse(bad); fail(bad) } catch (_: Json.Error) {}
+    }
+}

@@ -1,0 +1,67 @@
+"""Профили машин, которые надо опрашивать. Создаёт profiles/vw-id4.json и profiles/byd-song-plus.json."""
+import json,pathlib
+R=pathlib.Path(__file__).resolve().parent.parent/'profiles'
+def S(id,label,at,n=1,k=1,o=0,u='',signed=False,le=False,bit=None,when=None,ev='two-sources'):
+    d=dict(id=id,label=label,byte=at,len=n,scale=k,offset=o,unit=u,signed=signed,evidence=ev)
+    if le:d['littleEndian']=True
+    if bit is not None:d['bit']=bit
+    if when:d['when']=when
+    return d
+NOTE='byte = смещение от нуля в данных ответа после эха 62 и номера. Старший байт первым, если не указано littleEndian. Всё проверить на машине.'
+B=lambda cmd,every,*s:dict(tx='17FC007B',rx='17FE007B',cmd=cmd,every=every,signals=list(s))
+vw=dict(id='vw-id4',name='VW ID.4 (платформа MEB)',bus='CAN 29 bit, 500 kbit/s',note=NOTE,alive=[['mode',1],['mode',4],['mode',6]],requests=[
+ B('221E3D',0,S('pack_current','Ток батареи, расход плюс',0,4,-.01,1500,'A')),
+ B('221E3B',0,S('pack_voltage','Напряжение пака',0,2,.25,u='V')),
+ B('22F40D',0,S('speed','Скорость',0,u='km/h')),
+ B('227448',2000,S('mode','Режим: 0 стоянка, 1 езда, 4 AC, 6 DC',0)),
+ B('22028C',5000,S('soc_bms','SOC BMS',0,k=.4,u='%'),S('soc','SOC на экране (пересчёт из BMS)',0,k=.4*51/46,o=-6.4,u='%')),
+ B('221E33',2000,S('cell_vmax','Ячейка макс',0,2,1/4096,u='V'),S('cell_vmax_no','Ячейка макс, номер',3,ev='one-source')),
+ B('221E34',2000,S('cell_vmin','Ячейка мин',0,2,1/4096,u='V'),S('cell_vmin_no','Ячейка мин, номер',3,ev='one-source')),
+ B('221E0E',5000,S('cell_tmax','Температура ячеек макс',0,2,1/64,u='C')),
+ B('221E0F',5000,S('cell_tmin','Температура ячеек мин',0,2,1/64,u='C')),
+ B('22189D',5000,S('coolant_out','Охлаждение батареи, выход',0,2,1/64,u='C'),S('coolant_in','Охлаждение батареи, вход',2,2,1/64,u='C')),
+ B('221E1B',5000,S('charge_limit_a','Предел тока заряда',0,2,.2,u='A')),
+ B('221E1C',10000,S('discharge_limit_a','Предел тока разряда',0,2,.2,u='A')),
+ B('221620',5000,S('ptc_a','Ток нагревателя',0,k=.25,u='A',ev='one-source')),
+ B('22743B',10000,S('pump','Насос охлаждения',0,u='%')),
+ B('221E32',10000,S('kwh_charged','Всего заряжено',8,4,1/8583.07123641215,u='kWh'),S('kwh_discharged_raw','Всего отдано (со знаком)',12,4,1/8583.07123641215,u='kWh',signed=True)),
+ B('2250CE',60000,S('soh','SOH, только новые прошивки',0,2,.01,u='%',ev='one-source')),
+ dict(tx='17FC00B9',rx='17FE00B9',cmd='22465B',every=10000,signals=[S('dcdc_a','Ток DC-DC',0,2,1/16,u='A')]),
+ dict(tx='17FC00B9',rx='17FE00B9',cmd='22465D',every=10000,signals=[S('dcdc_v','Напряжение DC-DC',0,2,1/512,u='V')]),
+ dict(tx='17FC0076',rx='17FE0076',cmd='22295A',every=60000,signals=[S('odometer','Пробег',0,3,u='km')])],
+ sources=['https://github.com/spot2000/Volkswagen-MEB-EV-CAN-parameters','https://github.com/nickn17/evDash (CarVWID3)','https://github.com/dalathegreat/Battery-Emulator (MEB-BATTERY)','https://github.com/meatpiHQ/wican-fw (vw/ev_meb)'])
+Y=lambda cmd,every,*s:dict(tx='7E7',rx='7EF',cmd=cmd,every=every,signals=list(s))
+W=lambda *a,**k:S(*a,le=True,**k)
+byd=dict(id='byd-song-plus',name='BYD Song Plus (EV и DM-i)',bus='CAN 11 bit, 500 kbit/s',broadcast=True,
+ note=NOTE+' Song Plus в источниках нет: данные от Atto 3, Seal, Dolphin и общего списка с Seal U (экспортное имя Song Plus) до обновления 10.2024.',
+ alive=[['car_on',130],['chg_state',3]],requests=[
+ Y('220009',0,W('pack_current','Ток батареи, знак уточняется сам',0,2,k=.1,o=-500,u='A')),
+ Y('220008',0,W('pack_voltage','Напряжение пака',0,2,u='V')),
+ Y('220005',5000,S('soc','SOC на экране',0,u='%')),
+ Y('22002D',2000,W('cell_vmax','Ячейка макс',0,2,k=.001,u='V',ev='uncertain')),
+ Y('22002B',2000,W('cell_vmin','Ячейка мин',0,2,k=.001,u='V',ev='uncertain')),
+ Y('220031',5000,S('cell_tmax','Температура ячеек макс',0,o=-40,u='C',ev='one-source')),
+ Y('22002F',5000,S('cell_tmin','Температура ячеек мин',0,o=-40,u='C',ev='one-source')),
+ Y('220032',5000,S('temp_avg','Температура средняя',0,o=-40,u='C')),
+ Y('221FFC',10000,W('soc_bms','SOC BMS',0,2,k=.01,u='%'),W('ah_now','Ёмкость сейчас',2,2,k=.01,u='Ah')),
+ Y('221FFD',10000,W('soc_bms','SOC BMS (батареи DM)',0,2,k=.01,u='%',ev='one-source'),W('ah_now','Ёмкость сейчас (батареи DM)',2,2,k=.01,u='Ah',ev='one-source')),
+ Y('221FFE',60000,W('ah_new','Ёмкость новой',2,2,k=.01,u='Ah')),
+ Y('220011',10000,W('kwh_charged','Всего заряжено',0,2,u='kWh',ev='one-source')),
+ Y('220012',10000,W('kwh_discharged','Всего отдано',0,2,u='kWh',ev='one-source')),
+ Y('22000F',10000,W('ah_charged','Всего заряжено',0,2,u='Ah',ev='one-source')),
+ Y('220010',10000,W('ah_discharged','Всего отдано',0,2,u='Ah',ev='one-source')),
+ Y('22000B',60000,W('sessions','Начато зарядок',0,2,ev='one-source')),
+ Y('220004',60000,W('full_charges','Полных зарядок',0,2,ev='one-source'))],
+ listen=[dict(id='151',every=0,signals=[S('speed','Скорость',0,u='km/h',ev='one-source')]),
+  dict(id='323',every=3000,signals=[S('chg_state','Зарядка: 3 идёт',0,ev='one-source'),S('chg_ac','Зарядка от AC',3,bit=5,ev='one-source')]),
+  dict(id='055',every=5000,signals=[S('car_on','Машина: 130 включена, 128 выключена',4,ev='one-source')]),
+  dict(id='3D9',every=30000,signals=[S('odometer','Пробег',1,3,.1,u='km',le=True,when=[0,5],ev='one-source')])],
+ sources=['https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3 (vehicle_byd_atto3)','https://github.com/dalathegreat/Battery-Emulator (BYD-ATTO-3)','https://github.com/meatpiHQ/wican-fw (byd)'])
+if __name__=='__main__':
+    for p in (vw,byd):(R/(p['id']+'.json')).write_text(json.dumps(p,ensure_ascii=False,indent=1),'utf-8',newline='\n')
+    k=json.loads((R/'hyundai-kona-64.json').read_text('utf-8'))
+    for r in k['requests']:
+        g=r.pop('group',None)
+        if g:r['every']=0 if g=='fast' else 2000 if r['tx']=='7B3' else 3000 if g=='medium' else 60000 if g=='cells' or r['tx']=='7C6' else 10000
+    k['alive']=[['ignition',1],['charging',1]];(R/'hyundai-kona-64.json').write_text(json.dumps(k,ensure_ascii=False,indent=1),'utf-8',newline='\n')
+    print('готово')

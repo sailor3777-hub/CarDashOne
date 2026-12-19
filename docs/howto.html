@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carbon CAN: как подключить</title>
+<meta name="claude:search" content="Краткая инструкция к приложению Carbon CAN для Android: установка, подключение адаптера и особенности для Tesla Model 3 и Y, Hyundai Kona, VW ID.4 и BYD Song Plus. Шаги, схема разъёма, значения надписей и что делать, если нет связи.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#F7F9FA,#070A0D);--band:light-dark(#DDE5EA,#10171E);--ink:light-dark(#0E151B,#E9EEF1);--mut:light-dark(#4A5963,#9AA8B2);--line:light-dark(#C3CED5,#2A3741);--pow:light-dark(#C83E0C,#FF7340);--reg:light-dark(#007A5B,#2FD1A0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.55 Geologica,"Segoe UI",sans-serif;overflow-x:clip}
+.w{max-width:1080px;margin:auto;padding:0 18px}
+header{background:var(--band);padding:36px 0 28px}h1{font-size:clamp(32px,6vw,48px);line-height:1.05;font-weight:600;margin:0 0 12px}
+h2{font-size:clamp(28px,4.5vw,38px);line-height:1.1;font-weight:600;margin:0 0 4px}h3{font-size:19px;font-weight:600;margin:22px 0 6px}
+p{margin:0 0 12px;max-width:66ch}ol,ul{margin:0;padding-left:24px;max-width:66ch}li{margin:6px 0}
+nav{position:sticky;top:0;z-index:2;background:var(--bg);border-bottom:1px solid var(--line)}nav div{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+nav a{flex:none;padding:14px 14px;min-height:48px;color:var(--ink);text-decoration:none;font-weight:500}nav a:hover,nav a:focus-visible{color:var(--pow)}
+section{padding:40px 0;border-bottom:1px solid var(--line)}section.b{background:var(--band)}
+.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 44px}.sub{color:var(--mut);margin-bottom:8px}
+.ok{color:var(--reg);font-weight:600}.no{color:var(--pow);font-weight:600}svg{width:100%;height:auto;display:block}svg text{font:500 15px Geologica,"Segoe UI",sans-serif;fill:var(--ink)}
+dl{display:grid;grid-template-columns:130px minmax(0,1fr);gap:0 16px;margin:0}dt,dd{margin:0;padding:10px 0;border-top:1px solid var(--line)}dt{font-weight:600}
+@media(max-width:720px){.g{grid-template-columns:minmax(0,1fr)}dl{grid-template-columns:100px minmax(0,1fr)}}
+</style></head><body>
+<header><div class="w g"><div><h1>Как подключить Carbon CAN к машине</h1>
+<p>Приложение показывает батарею, мощность и температуры. Нужны телефон на Android 8 или новее и Bluetooth-адаптер OBD2.</p>
+<p>Это первая версия, на живых машинах она ещё не проверена. Доверяйте приборам машины, а не приложению.</p></div>
+<svg viewBox="0 0 460 250" role="img" aria-label="Где разъём: под рулём у Hyundai, VW и BYD, в задней части центральной консоли у Tesla">
+<path d="M20 96Q230 34 440 96V130H20Z" fill="none" style="stroke:var(--mut)" stroke-width="3"/>
+<circle cx="120" cy="112" r="44" fill="none" style="stroke:var(--mut)" stroke-width="7"/><rect x="206" y="66" width="76" height="46" rx="6" fill="none" style="stroke:var(--mut)" stroke-width="3"/>
+<rect x="208" y="130" width="72" height="104" rx="12" fill="none" style="stroke:var(--mut)" stroke-width="3"/>
+<rect x="52" y="172" width="46" height="20" rx="5" style="fill:var(--pow)"/><text x="20" y="218">Hyundai, VW, BYD</text>
+<rect x="224" y="206" width="40" height="16" rx="5" style="fill:var(--reg)"/><text x="296" y="219">Tesla</text></svg></div></header>
+<nav aria-label="Разделы"><div class="w"><a href="#start">Для всех</a><a href="#tesla">Tesla</a><a href="#kona">Hyundai Kona</a><a href="#id4">VW ID.4</a><a href="#song">BYD Song Plus</a><a href="#help">Нет связи</a></div></nav>
+
+<section id="start"><div class="w"><h2>Сначала для всех машин</h2><p class="sub">Делается один раз, минут десять.</p><div class="g"><div><h3>На телефоне</h3><ol>
+<li>Откройте файл <b>app-debug.apk</b> и разрешите установку из этого источника.</li>
+<li>Запустите приложение, нажмите <b>«Меню»</b> внизу слева, затем <b>«Демо»</b>. Должен ожить спидометр.</li>
+<li>Вставьте адаптер в машину и включите её.</li>
+<li>В настройках Bluetooth телефона спарьте адаптер. PIN обычно 1234 или 0000.</li></ol></div>
+<div><h3>В приложении</h3><ol><li>Нажмите клавишу с названием машины внизу слева и выберите свою.</li>
+<li>Нажмите надпись состояния рядом с ней: откроется меню.</li><li>«Разрешить Bluetooth», затем выберите адаптер.</li>
+<li>Ждите надпись <b>«Связь»</b>. Первые числа появляются сразу, остальные в течение минуты.</li></ol></div></div>
+<h3>Правила</h3><ul><li>Первый раз подключайтесь стоя. На ходу в телефон смотрит пассажир.</li>
+<li>Если на экране машины появилась ошибка, сразу выньте адаптер.</li><li>Уходя, вынимайте адаптер: он может разрядить аккумулятор 12 В.</li>
+<li>Другие приложения для этого адаптера закройте: связь обычно одна.</li></ul></div></section>
+
+<section id="tesla" class="b"><div class="w"><h2>Tesla Model 3 и Y</h2><p class="sub">Приложение только слушает машину и ничего в неё не отправляет.</p><div class="g"><div><h3>Подключение</h3><ol>
+<li>Нужен кабель-переходник под вашу машину и год. Обычно он ставится в задней части центральной консоли.</li><li>Полностью закройте ScanMyTesla.</li><li>Включите машину, выберите <b>Tesla</b> и адаптер.</li></ol>
+<h3>Адаптер</h3><p>Лучше vLinker FS или OBDLink. Дешёвый синий ELM327 подключится, но данные будут обновляться заметно реже.</p></div>
+<div><h3>Что будет на экране</h3><p><span class="ok">Есть:</span> все три вкладки, статор, масло, счётчики DC, AC и рекуперации.</p><p><span class="no">Пока нет:</span> CAC, там прочерки.</p>
+<h3>Проверьте</h3><p>Сравните со ScanMyTesla напряжение пака, заряд и ячейки. Приложения запускайте по очереди.</p><p>Для Model S и X этот вариант не подходит.</p></div></div></div></section>
+
+<section id="kona"><div class="w"><h2>Hyundai Kona Elektro 64 кВт·ч</h2><p class="sub">Профиль сделан для модели 2019 года с мотором 150 кВт.</p><div class="g"><div><h3>Подключение</h3><ol>
+<li>Разъём OBD2 под рулём, со стороны водителя. Переходник не нужен.</li><li>Включите машину до надписи READY.</li><li>Выберите <b>Hyundai</b> и адаптер.</li></ol>
+<h3>Адаптер</h3><p>Должен хватить простого ELM327, например MOTODIA. vLinker тоже подходит.</p></div>
+<div><h3>Что будет на экране</h3><p><span class="ok">Есть:</span> заряд, ячейки, мощность, SOH, пробег. Вместо статора и масла показаны мотор и инвертор.</p><p><span class="no">Так и должно быть:</span> дельта ячеек меняется шагом 20 мВ, то есть 0, 20 или 40.</p>
+<h3>Проверьте</h3><p>Заряд, скорость и пробег по приборам. Температуры мотора и инвертора под вопросом: напишите, если выглядят странно.</p><p>DC, AC и рекуперация копятся с первого подключения.</p></div></div></div></section>
+
+<section id="id4" class="b"><div class="w"><h2>VW ID.4</h2><p class="sub">Главное здесь — подходящий адаптер.</p><div class="g"><div><h3>Подключение</h3><ol>
+<li>Разъём OBD2 под рулём, со стороны водителя.</li><li>Включите машину, чтобы она была готова ехать.</li><li>Выберите <b>VW</b> и адаптер.</li></ol>
+<h3>Адаптер</h3><p>У VW длинные адреса, их понимает не каждый дешёвый клон. Лучше vLinker или OBDLink. Если адаптер не подходит, в меню будет написано: «Адаптер не умеет длинные адреса».</p></div>
+<div><h3>Что будет на экране</h3><p><span class="ok">Есть:</span> скорость, мощность, заряд, ячейки с номерами, пробег, счётчики энергии. Вместо статора и масла — охлаждение батареи на входе и выходе.</p><p><span class="no">Может не быть:</span> SOH, он отвечает только на новых прошивках.</p>
+<h3>Проверьте</h3><p>Заряд может отличаться от приборов на десятые доли процента. Сообщите год машины и размер батареи.</p></div></div></div></section>
+
+<section id="song"><div class="w"><h2>BYD Song Plus EV</h2><p class="sub">Пробный профиль: он собран по родственным Atto 3, Seal и Seal U.</p><div class="g"><div><h3>Подключение</h3><ol>
+<li>Разъём OBD2 ищите под рулём, со стороны водителя. Если его там нет, место указано в руководстве к машине.</li><li>Включите машину, чтобы она была готова ехать.</li><li>Выберите <b>BYD</b> и адаптер.</li><li>В меню нажмите <b>«Записывать лог»</b> и подождите три минуты.</li></ol>
+<h3>Адаптер</h3><p>Должен подойти и простой ELM327.</p></div>
+<div><h3>Что будет на экране</h3><p><span class="ok">Ждём:</span> заряд, напряжение, мощность, ячейки, температуры, ёмкость батареи сейчас и новой.</p><p><span class="no">Могут быть прочерки:</span> скорость и пробег, а после обновления машины осенью 2024 года и другие числа. Предела рекуперации нет.</p>
+<h3>Проверьте</h3><p>В начале поездки знак мощности может быть перепутан: после нескольких разгонов и торможений он исправится сам.</p><p>Ваш журнал и лог здесь полезнее всего: по ним профиль можно доделать.</p></div></div></div></section>
+
+<section id="help" class="b"><div class="w"><h2>Если связи нет</h2><p class="sub">Смотрите надпись внизу слева, подробности — в меню.</p><dl>
+<dt>Ищу…</dt><dd>Идёт подключение. Если долго, выньте адаптер, вставьте снова и закройте другие приложения.</dd>
+<dt>Молчит</dt><dd>Адаптер отвечает, машина нет. Включите её, проверьте разъём и выбор машины.</dd>
+<dt>Обрыв</dt><dd>Пропал Bluetooth. Приложение подключится само.</dd>
+<dt>Спит</dt><dd>Машина выключена, опрос остановлен. Включите её или нажмите «Разбудить опрос».</dd>
+<dt>Tesla?</dt><dd>Выбрана другая машина, а подключена Tesla. Переключите на Tesla.</dd>
+<dt>Стоп</dt><dd>Этот адаптер нельзя безопасно использовать с Tesla. Нужен другой.</dd></dl>
+<h3>Что прислать</h3><ul><li>Фото экрана и какая машина, какого года.</li><li>Текст из «Меню» → «Журнал связи».</li><li>Файл лога, если записывали. Он лежит в памяти телефона: Android/data/local.carboncan/files/logs. Через кабель и компьютер достать его проще.</li></ul></div></section>
+</body></html>

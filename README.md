@@ -1,0 +1,56 @@
+# Carbon CAN
+
+Монитор для Android: Tesla Model 3/Y, Hyundai Kona Elektro 64 кВт·ч, VW ID.4 и BYD Song Plus (пробный профиль). Полное задание — [TZ.md](TZ.md).
+
+## Установить на телефон
+
+1. На телефоне: «Для разработчиков» → «Отладка по USB». Подключить кабелем, подтвердить запрос.
+2. В PowerShell:
+
+```powershell
+adb install -r app\build\outputs\apk\debug\app-debug.apk
+```
+
+3. Спарить адаптер в настройках Bluetooth (PIN обычно `1234` или `0000`).
+4. В приложении: «Меню» внизу слева → «Разрешить Bluetooth» → выбрать адаптер. «Демо» работает без машины.
+
+Перед подключением полностью закройте ScanMyTesla: адаптер держит одно соединение.
+
+## Собрать (Git Bash, интернет не нужен)
+
+```bash
+source env.sh
+python tools/make_skins.py                # экраны из design/*.html
+G :core:test :app:assembleDebug           # тесты и APK
+python tools/ui_test.py                   # касания и правила экранов, нужен Edge
+```
+
+Вид меняется только в `design/`. Папку `app/src/main/assets` для этого не трогать: HTML там создаётся заново.
+
+## Смотреть данные машины с ноутбука
+
+Только в отладочной сборке:
+
+```powershell
+adb forward tcp:35000 tcp:35000
+```
+
+Дальше TCP на `127.0.0.1:35000`, одна команда в строке: `status`, `ids`, `ui`, `signals [имя]`, `frames [id]`, `log start`, `log stop`.
+
+Логи лежат на телефоне в `Android/data/local.carboncan/files/logs`:
+
+```powershell
+adb pull /sdcard/Android/data/local.carboncan/files/logs logs
+```
+
+## Безопасность
+
+Все команды адаптеру идут через `CommandGuard` ([Elm.kt](core/src/main/kotlin/carboncan/core/Elm.kt)). Tesla только слушаем. Остальные машины получают только запросы чтения из своего [профиля](profiles/), и лишь после проверки, что это не Tesla. Ослаблять список нельзя.
+
+## Ещё не сделано
+
+- Kona: связь и показания на машине есть (19.12.2026), точность чисел ещё не сверена. Tesla, ID.4 и Song Plus на машинах не проверены.
+- Song Plus в открытых источниках нет, профиль собран по родственным BYD.
+- CAC у Tesla: сообщение не найдено, на экране прочерки.
+- Режим сверки, предупреждения, отчёты о поездках, экспорт CSV, вкладки ячеек, привода и графиков.
+- Шрифты макетов не вложены, используются похожие системные. Положить `SofiaSansCondensed.ttf` и `Geologica.ttf` в `app/src/main/assets/fonts`.

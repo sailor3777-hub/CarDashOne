@@ -1,0 +1,1631 @@
+{
+ "id": "hyundai-kona-64",
+ "name": "Hyundai Kona Elektro 64 kWh",
+ "modelYear": 2019,
+ "motorKw": 150,
+ "packKwh": 64,
+ "cells": 98,
+ "bus": "CAN 11 bit, 500 kbit/s",
+ "mode": "request-response",
+ "note": "byte = смещение от нуля в данных ответа после эха сервиса и номера (62 01 01 или 61 02). Многобайтные числа старшим байтом вперёд, если не указано littleEndian. Всё проверить на машине владельца.",
+ "requests": [
+  {
+   "tx": "7E4",
+   "rx": "7EC",
+   "cmd": "220101",
+   "signals": [
+    {
+     "id": "soc_bms",
+     "label": "SOC BMS",
+     "byte": 4,
+     "len": 1,
+     "scale": 0.5,
+     "offset": 0,
+     "unit": "%",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "max_regen",
+     "label": "Доступная мощность заряда (рекуперации)",
+     "byte": 5,
+     "len": 2,
+     "scale": 0.01,
+     "offset": 0,
+     "unit": "kW",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "max_power",
+     "label": "Доступная мощность разряда",
+     "byte": 7,
+     "len": 2,
+     "scale": 0.01,
+     "offset": 0,
+     "unit": "kW",
+     "signed": false,
+     "evidence": "one-source"
+    },
+    {
+     "id": "charging",
+     "label": "Идёт зарядка",
+     "byte": 9,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "signed": false,
+     "evidence": "one-source",
+     "bit": 7
+    },
+    {
+     "id": "dc_plug",
+     "label": "Подключён DC",
+     "byte": 9,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "signed": false,
+     "evidence": "one-source",
+     "bit": 6
+    },
+    {
+     "id": "ac_plug",
+     "label": "Подключён AC",
+     "byte": 9,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "signed": false,
+     "evidence": "one-source",
+     "bit": 5
+    },
+    {
+     "id": "pack_current",
+     "label": "Ток батареи",
+     "byte": 10,
+     "len": 2,
+     "scale": 0.1,
+     "offset": 0,
+     "unit": "A",
+     "signed": true,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "pack_voltage",
+     "label": "Напряжение пака",
+     "byte": 12,
+     "len": 2,
+     "scale": 0.1,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell_tmax",
+     "label": "Температура ячеек макс",
+     "byte": 14,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "C",
+     "signed": true,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell_tmin",
+     "label": "Температура ячеек мин",
+     "byte": 15,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "C",
+     "signed": true,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "inlet_t",
+     "label": "Температура на входе батареи",
+     "byte": 22,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "C",
+     "signed": true,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell_vmax",
+     "label": "Ячейка макс",
+     "byte": 23,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell_vmax_no",
+     "label": "Ячейка макс, номер",
+     "byte": 24,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell_vmin",
+     "label": "Ячейка мин",
+     "byte": 25,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell_vmin_no",
+     "label": "Ячейка мин, номер",
+     "byte": 26,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "ah_charged",
+     "label": "Всего заряжено",
+     "byte": 30,
+     "len": 4,
+     "scale": 0.1,
+     "offset": 0,
+     "unit": "Ah",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "ah_discharged",
+     "label": "Всего отдано",
+     "byte": 34,
+     "len": 4,
+     "scale": 0.1,
+     "offset": 0,
+     "unit": "Ah",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "kwh_charged",
+     "label": "Всего заряжено",
+     "byte": 38,
+     "len": 4,
+     "scale": 0.1,
+     "offset": 0,
+     "unit": "kWh",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "kwh_discharged",
+     "label": "Всего отдано",
+     "byte": 42,
+     "len": 4,
+     "scale": 0.1,
+     "offset": 0,
+     "unit": "kWh",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "op_time",
+     "label": "Время работы батареи",
+     "byte": 46,
+     "len": 4,
+     "scale": 0.0002777777777777778,
+     "offset": 0,
+     "unit": "h",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "motor_rpm",
+     "label": "Обороты мотора",
+     "byte": 53,
+     "len": 2,
+     "scale": 1,
+     "offset": 0,
+     "unit": "rpm",
+     "signed": true,
+     "evidence": "one-source"
+    },
+    {
+     "id": "isolation",
+     "label": "Сопротивление изоляции",
+     "byte": 57,
+     "len": 2,
+     "scale": 1,
+     "offset": 0,
+     "unit": "kOhm",
+     "signed": false,
+     "evidence": "one-source"
+    },
+    {
+     "id": "ignition",
+     "label": "Машина включена",
+     "byte": 50,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "signed": false,
+     "evidence": "two-sources",
+     "bit": 2
+    }
+   ],
+   "every": 0
+  },
+  {
+   "tx": "7B3",
+   "rx": "7BB",
+   "cmd": "220100",
+   "signals": [
+    {
+     "id": "cabin_t",
+     "label": "Температура в салоне",
+     "byte": 5,
+     "len": 1,
+     "scale": 0.5,
+     "offset": -40,
+     "unit": "C",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "ambient_t",
+     "label": "Температура на улице",
+     "byte": 6,
+     "len": 1,
+     "scale": 0.5,
+     "offset": -40,
+     "unit": "C",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "speed",
+     "label": "Скорость",
+     "byte": 29,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "km/h",
+     "signed": false,
+     "evidence": "one-source"
+    }
+   ],
+   "every": 2000
+  },
+  {
+   "tx": "7E3",
+   "rx": "7EB",
+   "cmd": "2102",
+   "signals": [
+    {
+     "id": "inverter_t",
+     "label": "Температура инвертора",
+     "byte": 14,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "C",
+     "signed": true,
+     "evidence": "uncertain"
+    },
+    {
+     "id": "motor_t",
+     "label": "Температура мотора",
+     "byte": 15,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "C",
+     "signed": true,
+     "evidence": "uncertain"
+    }
+   ],
+   "every": 3000
+  },
+  {
+   "tx": "7E4",
+   "rx": "7EC",
+   "cmd": "220105",
+   "signals": [
+    {
+     "id": "heater1_t",
+     "label": "Температура нагревателя 1",
+     "byte": 23,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "C",
+     "signed": true,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "heater2_t",
+     "label": "Температура нагревателя 2",
+     "byte": 24,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "C",
+     "signed": true,
+     "evidence": "one-source"
+    },
+    {
+     "id": "soh",
+     "label": "SOH",
+     "byte": 25,
+     "len": 2,
+     "scale": 0.1,
+     "offset": 0,
+     "unit": "%",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "det_max_no",
+     "label": "Ячейка с макс. износом, номер",
+     "byte": 27,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "det_min",
+     "label": "Мин. износ",
+     "byte": 28,
+     "len": 2,
+     "scale": 0.1,
+     "offset": 0,
+     "unit": "%",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "det_min_no",
+     "label": "Ячейка с мин. износом, номер",
+     "byte": 30,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "soc",
+     "label": "SOC на экране",
+     "byte": 31,
+     "len": 1,
+     "scale": 0.5,
+     "offset": 0,
+     "unit": "%",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell97",
+     "label": "Ячейка 97",
+     "byte": 34,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell98",
+     "label": "Ячейка 98",
+     "byte": 35,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    }
+   ],
+   "every": 10000
+  },
+  {
+   "tx": "7E4",
+   "rx": "7EC",
+   "cmd": "220102",
+   "signals": [
+    {
+     "id": "cell01",
+     "label": "Ячейка 1",
+     "byte": 4,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell02",
+     "label": "Ячейка 2",
+     "byte": 5,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell03",
+     "label": "Ячейка 3",
+     "byte": 6,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell04",
+     "label": "Ячейка 4",
+     "byte": 7,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell05",
+     "label": "Ячейка 5",
+     "byte": 8,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell06",
+     "label": "Ячейка 6",
+     "byte": 9,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell07",
+     "label": "Ячейка 7",
+     "byte": 10,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell08",
+     "label": "Ячейка 8",
+     "byte": 11,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell09",
+     "label": "Ячейка 9",
+     "byte": 12,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell10",
+     "label": "Ячейка 10",
+     "byte": 13,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell11",
+     "label": "Ячейка 11",
+     "byte": 14,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell12",
+     "label": "Ячейка 12",
+     "byte": 15,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell13",
+     "label": "Ячейка 13",
+     "byte": 16,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell14",
+     "label": "Ячейка 14",
+     "byte": 17,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell15",
+     "label": "Ячейка 15",
+     "byte": 18,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell16",
+     "label": "Ячейка 16",
+     "byte": 19,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell17",
+     "label": "Ячейка 17",
+     "byte": 20,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell18",
+     "label": "Ячейка 18",
+     "byte": 21,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell19",
+     "label": "Ячейка 19",
+     "byte": 22,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell20",
+     "label": "Ячейка 20",
+     "byte": 23,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell21",
+     "label": "Ячейка 21",
+     "byte": 24,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell22",
+     "label": "Ячейка 22",
+     "byte": 25,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell23",
+     "label": "Ячейка 23",
+     "byte": 26,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell24",
+     "label": "Ячейка 24",
+     "byte": 27,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell25",
+     "label": "Ячейка 25",
+     "byte": 28,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell26",
+     "label": "Ячейка 26",
+     "byte": 29,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell27",
+     "label": "Ячейка 27",
+     "byte": 30,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell28",
+     "label": "Ячейка 28",
+     "byte": 31,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell29",
+     "label": "Ячейка 29",
+     "byte": 32,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell30",
+     "label": "Ячейка 30",
+     "byte": 33,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell31",
+     "label": "Ячейка 31",
+     "byte": 34,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell32",
+     "label": "Ячейка 32",
+     "byte": 35,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    }
+   ],
+   "every": 60000
+  },
+  {
+   "tx": "7E4",
+   "rx": "7EC",
+   "cmd": "220103",
+   "signals": [
+    {
+     "id": "cell33",
+     "label": "Ячейка 33",
+     "byte": 4,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell34",
+     "label": "Ячейка 34",
+     "byte": 5,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell35",
+     "label": "Ячейка 35",
+     "byte": 6,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell36",
+     "label": "Ячейка 36",
+     "byte": 7,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell37",
+     "label": "Ячейка 37",
+     "byte": 8,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell38",
+     "label": "Ячейка 38",
+     "byte": 9,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell39",
+     "label": "Ячейка 39",
+     "byte": 10,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell40",
+     "label": "Ячейка 40",
+     "byte": 11,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell41",
+     "label": "Ячейка 41",
+     "byte": 12,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell42",
+     "label": "Ячейка 42",
+     "byte": 13,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell43",
+     "label": "Ячейка 43",
+     "byte": 14,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell44",
+     "label": "Ячейка 44",
+     "byte": 15,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell45",
+     "label": "Ячейка 45",
+     "byte": 16,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell46",
+     "label": "Ячейка 46",
+     "byte": 17,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell47",
+     "label": "Ячейка 47",
+     "byte": 18,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell48",
+     "label": "Ячейка 48",
+     "byte": 19,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell49",
+     "label": "Ячейка 49",
+     "byte": 20,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell50",
+     "label": "Ячейка 50",
+     "byte": 21,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell51",
+     "label": "Ячейка 51",
+     "byte": 22,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell52",
+     "label": "Ячейка 52",
+     "byte": 23,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell53",
+     "label": "Ячейка 53",
+     "byte": 24,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell54",
+     "label": "Ячейка 54",
+     "byte": 25,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell55",
+     "label": "Ячейка 55",
+     "byte": 26,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell56",
+     "label": "Ячейка 56",
+     "byte": 27,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell57",
+     "label": "Ячейка 57",
+     "byte": 28,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell58",
+     "label": "Ячейка 58",
+     "byte": 29,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell59",
+     "label": "Ячейка 59",
+     "byte": 30,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell60",
+     "label": "Ячейка 60",
+     "byte": 31,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell61",
+     "label": "Ячейка 61",
+     "byte": 32,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell62",
+     "label": "Ячейка 62",
+     "byte": 33,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell63",
+     "label": "Ячейка 63",
+     "byte": 34,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell64",
+     "label": "Ячейка 64",
+     "byte": 35,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    }
+   ],
+   "every": 60000
+  },
+  {
+   "tx": "7E4",
+   "rx": "7EC",
+   "cmd": "220104",
+   "signals": [
+    {
+     "id": "cell65",
+     "label": "Ячейка 65",
+     "byte": 4,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell66",
+     "label": "Ячейка 66",
+     "byte": 5,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell67",
+     "label": "Ячейка 67",
+     "byte": 6,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell68",
+     "label": "Ячейка 68",
+     "byte": 7,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell69",
+     "label": "Ячейка 69",
+     "byte": 8,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell70",
+     "label": "Ячейка 70",
+     "byte": 9,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell71",
+     "label": "Ячейка 71",
+     "byte": 10,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell72",
+     "label": "Ячейка 72",
+     "byte": 11,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell73",
+     "label": "Ячейка 73",
+     "byte": 12,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell74",
+     "label": "Ячейка 74",
+     "byte": 13,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell75",
+     "label": "Ячейка 75",
+     "byte": 14,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell76",
+     "label": "Ячейка 76",
+     "byte": 15,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell77",
+     "label": "Ячейка 77",
+     "byte": 16,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell78",
+     "label": "Ячейка 78",
+     "byte": 17,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell79",
+     "label": "Ячейка 79",
+     "byte": 18,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell80",
+     "label": "Ячейка 80",
+     "byte": 19,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell81",
+     "label": "Ячейка 81",
+     "byte": 20,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell82",
+     "label": "Ячейка 82",
+     "byte": 21,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell83",
+     "label": "Ячейка 83",
+     "byte": 22,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell84",
+     "label": "Ячейка 84",
+     "byte": 23,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell85",
+     "label": "Ячейка 85",
+     "byte": 24,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell86",
+     "label": "Ячейка 86",
+     "byte": 25,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell87",
+     "label": "Ячейка 87",
+     "byte": 26,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell88",
+     "label": "Ячейка 88",
+     "byte": 27,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell89",
+     "label": "Ячейка 89",
+     "byte": 28,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell90",
+     "label": "Ячейка 90",
+     "byte": 29,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell91",
+     "label": "Ячейка 91",
+     "byte": 30,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell92",
+     "label": "Ячейка 92",
+     "byte": 31,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell93",
+     "label": "Ячейка 93",
+     "byte": 32,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell94",
+     "label": "Ячейка 94",
+     "byte": 33,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell95",
+     "label": "Ячейка 95",
+     "byte": 34,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    },
+    {
+     "id": "cell96",
+     "label": "Ячейка 96",
+     "byte": 35,
+     "len": 1,
+     "scale": 0.02,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    }
+   ],
+   "every": 60000
+  },
+  {
+   "tx": "7E2",
+   "rx": "7EA",
+   "cmd": "2101",
+   "signals": [
+    {
+     "id": "gear",
+     "label": "Селектор: младшие 4 бита 1=P 2=R 4=N 8=D",
+     "byte": 5,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "signed": false,
+     "evidence": "one-source"
+    }
+   ],
+   "every": 10000
+  },
+  {
+   "tx": "7E2",
+   "rx": "7EA",
+   "cmd": "2102",
+   "signals": [
+    {
+     "id": "aux_v",
+     "label": "Напряжение 12 В",
+     "byte": 19,
+     "len": 2,
+     "scale": 0.001,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources",
+     "littleEndian": true
+    },
+    {
+     "id": "aux_a",
+     "label": "Ток 12 В",
+     "byte": 21,
+     "len": 2,
+     "scale": 0.001,
+     "offset": 0,
+     "unit": "A",
+     "signed": true,
+     "evidence": "two-sources",
+     "littleEndian": true
+    },
+    {
+     "id": "aux_soc",
+     "label": "Заряд 12 В",
+     "byte": 23,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "%",
+     "signed": false,
+     "evidence": "two-sources"
+    }
+   ],
+   "every": 10000
+  },
+  {
+   "tx": "7C6",
+   "rx": "7CE",
+   "cmd": "22B002",
+   "signals": [
+    {
+     "id": "odometer",
+     "label": "Пробег",
+     "byte": 9,
+     "len": 3,
+     "scale": 1,
+     "offset": 0,
+     "unit": "km",
+     "signed": false,
+     "evidence": "one-source"
+    }
+   ],
+   "every": 60000
+  }
+ ],
+ "sources": [
+  "https://github.com/JejuSoul/OBD-PIDs-for-HKMC-EVs (таблицы Kona и Niro EV, 2021)",
+  "https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3 (vehicle_kianiroev)"
+ ],
+ "alive": [
+  [
+   "ignition",
+   1
+  ],
+  [
+   "charging",
+   1
+  ]
+ ]
+}

@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Carbon CAN Горизонт</title>
+<meta name="claude:search" content="Анимированный макет современного автомобильного монитора. Три листаемые вкладки: спидометр, зарядка, статистика батареи. Мощность и рекуперация показаны светом на линии горизонта под скоростью. Светлая дневная и тёмная ночная тема.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@300..700&display=swap">
+<style>
+#cars{position:fixed;inset:0;z-index:8;display:none;place-content:center;gap:16px;padding:20px;grid-template-columns:repeat(2,minmax(0,300px));background:color-mix(in srgb,var(--sky1) 88%,transparent)}#cars.on{display:grid}
+#cars button{min-height:96px;display:grid;place-content:center;gap:2px;font-size:26px;border-radius:28px}#cars span{font-size:16px;font-weight:500;text-transform:none}#cars [aria-pressed=false]{opacity:.62}
+:root{color-scheme:light;--sky0:#F7F9FA;--sky1:#DDE5EA;--gnd0:#FFFFFF;--gnd1:#EEF2F4;--ink:#0E151B;--mut:#52616C;--line:#C3CED5;--pow:#F2541B;--reg:#008F6B;--hot:#C81E1E;--grid:#2457E6;--grid2:#7C9DF2;--pill:#0E151B;--pillt:#FFFFFF;--bead:#fff;--trk:#D3DCE2;--shine:#ffffff}
+body.night{color-scheme:dark;--sky0:#05070A;--sky1:#0D141B;--gnd0:#10171E;--gnd1:#070A0D;--ink:#E9EEF1;--mut:#8C9BA6;--line:#26323B;--pow:#FF7340;--reg:#2FD1A0;--hot:#FF5C5C;--grid:#5E86FF;--grid2:#37509C;--pill:#E9EEF1;--pillt:#0B1015;--bead:#fff;--trk:#222D36;--shine:#d8fff1}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sky1);color:var(--ink);font:400 16px/1.55 Geologica,"Segoe UI",sans-serif;overflow-x:clip;transition:background .5s}
+main{max-width:1500px;margin:auto;padding:24px 16px 40px}
+h1{font-size:36px;font-weight:600;line-height:1.05;margin:0 0 8px}p{margin:0 0 14px;max-width:68ch;color:var(--mut)}
+nav{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+button{min-height:48px;padding:0 20px;border:0;border-radius:24px;background:var(--pill);color:var(--pillt);font:500 16px Geologica,"Segoe UI",sans-serif;cursor:pointer}
+button:active{transform:scale(.97)}button:focus-visible,[data-go]:focus-visible,[data-car]:focus-visible,[data-mode]:focus-visible{outline:3px solid var(--grid);outline-offset:2px}
+#list{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;border-radius:22px}
+.pg{flex:0 0 100%;position:relative;overflow:hidden;aspect-ratio:20/9;scroll-snap-align:center;scroll-snap-stop:always;user-select:none;-webkit-user-select:none}
+.pg>*{position:absolute;inset:0;width:100%;height:100%;display:block}.pg canvas,.pg svg:first-child{pointer-events:none}
+#exit{display:none}
+.full{overflow:hidden}.full h1,.full p,.full nav button:not(#exit):not(#fx):not(#car){display:none}
+.full main{position:fixed;inset:0;max-width:none;padding:0;display:grid;place-items:center;background:var(--sky1)}
+.full #list{width:min(100vw,calc(100dvh*20/9));border-radius:0}
+.full nav{position:fixed;right:16px;top:16px;margin:0;opacity:0;pointer-events:none;transition:opacity .3s}.full nav.on{opacity:1;pointer-events:auto}.full #exit{display:block}
+svg text{font-family:Geologica,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;fill:var(--ink)}
+svg *{transition:fill .5s,stroke .5s,stop-color .5s}
+.m{fill:var(--mut)!important}.l{font-size:26px;font-weight:400;fill:var(--mut)}
+.v{font-weight:500}.u{font-weight:400;fill:var(--mut)}
+.ln{stroke:var(--line);stroke-width:2}
+[data-go],[data-mode],[data-car]{cursor:pointer}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body><main>
+<h1>Carbon CAN. Горизонт</h1>
+<p>Второй скин. Машина выбирается слева внизу: Tesla, Hyundai, VW или BYD. Листайте пальцем, стрелками или нажимайте названия внизу. На разгоне следите за горизонтом и дорогой под ним. Эффекты можно выключить. Все цифры смоделированы, они не с машины.</p>
+<nav id="nav"><button id="car">Машина: Tesla</button><button id="mode">Ночь</button><button id="pause">Пауза</button><button id="fx">Эффекты: вкл</button><button id="big">На весь экран</button><button id="exit">Закрыть</button></nav>
+<div id="list"></div>
+</main><script>{
+const $=i=>document.getElementById(i),PI=Math.PI,clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+
+/* ---------- модель поездки и зарядки ---------- */
+/* ---------- профиль машины ---------- */
+let car='tesla',CA,REG,RS,PMAX,PCAP,MASS,K,NC,DT,TICKS,KWP;
+/*CARS*/
+/* Машины: один список на оба скина. Правится здесь, tools/make_skins.py вставляет его в макеты.
+   demo: [рекуперация, шкала рекуперации, шкала мощности, предел демо, масса, ячеек, знаков у температуры, мощность зарядки]
+   t: третий и четвёртый столбик: [подпись, вторая строка, предел, коротко, длинно]
+   stats: [подпись, число для макета, единица]; в первой группе en — DC/AC/рекуперация, tot — заряд/разряд */
+const KF=[[0,0],[1.5,0],[9,108],[14,112],[21,38],[24,38],[30,134],[34,130],[43,0],[45,0]],KS=[[0,0],[1.5,0],[11,108],[15,112],[22,40],[25,40],[33,128],[36,126],[43.5,0],[45,0]];
+const own=(a,b)=>[['Charge total',a,'kWh'],['Discharge total',b,'kWh'],['DC since 19.12','312.5','kWh'],['AC since 19.12','486.1','kWh'],['Regen since 19.12','205.3','kWh']];
+const cells=(a,b,d,i,j)=>[['Cell volt max',a,'V'],['Cell volt min',b,'V'],['Cell imbalance',d,'mV'],['Cell volt max brick id',i,''],['Cell volt min brick id',j,'']];
+const CARS={
+tesla:{n:'TESLA',t:'Tesla',m:'Model 3 и Y',demo:[68,85,300,290,1900,96,1,168],ticks:[-80,-40,0,25,50,100,200,300],kwx:1390,rx:208,dc:3,k:KF,v:3.852,cv:s=>3.3+.0085*s,kwh:.75,tc:31,cool:42,
+ kw:s=>s<30?168:168-(s-30)*2.4,hot:w=>[64+6*w,52+3*w],hotc:k=>[38+22*k,34+14*k],t34:[['Статор','',150,'Статор','Статор'],['Масло','',150,'Масло','Масло']],five:['ein','От зарядки','кВт·ч'],lamps:[0,1,2],dg:[6,4,4,4],en:[0,1,2],tot:[3,4],
+ od:[['Odometer','84210','km'],['Discharge cycles','214.9','']],
+ stats:[[['DC Charge Total','3120.4','kWh'],['AC Charge Total','8410.7','kWh'],['Regen Total','4875.2','kWh'],['Charge total','16406.3','kWh'],['Discharge total','16120.6','kWh']],
+  [['Nominal Full Pack','71.4','kWh'],['Nominal remaining','51.6','kWh'],['Energy buffer','3.2','kWh'],['SOC','71.0','%'],['SOC Expected','70.6','%']],cells('3.855','3.848','7','73','38'),
+  [['CAC max','205.8','Ah'],['CAC min','203.4','Ah'],['CAC imbalance','2.4','Ah'],['CAC max brick ID','12',''],['CAC min brick ID','57','']]]},
+kona:{n:'HYUNDAI',t:'Hyundai',m:'Kona 64',demo:[90,100,200,160,1760,98,0,75],ticks:[-100,-50,0,25,50,100,150,200],kwx:1306,rx:208,dc:2,step:.02,k:KS,v:3.852,cv:s=>3.3+.0085*s,kwh:.64,tc:24,cool:38,
+ kw:s=>s<40?75:s<57?75-(s-40)*1.1:s<72?56-(s-57)*1.3:36-(s-72)*1.3,hot:w=>[64+6*w,52+3*w],hotc:k=>[38+22*k,34+14*k],t34:[['Мотор','',150,'Мотор','Мотор'],['Инверт.','',150,'Инверт.','Инвертор']],five:['bms','SOC BMS','%'],lamps:[0,2],dg:[6,4,4,6],en:[2,3,4],tot:[0,1],
+ od:[['Odometer','71350','km'],['Discharge cycles','226.7','']],
+ stats:[own('14820.4','14510.7'),[['Full Pack est.','61.4','kWh'],['Remaining est.','43.6','kWh'],['SOH','96.0','%'],['SOC','71.0','%'],['SOC BMS','67.8','%']],cells('3.84','3.82','20','41','17'),
+  [['Charge total','41600.3','Ah'],['Discharge total','40760.1','Ah'],['Min deterioration','95.2','%'],['Max det. cell ID','23',''],['Min det. cell ID','64','']]]},
+id4:{n:'VW',t:'VW',m:'ID.4',demo:[110,120,250,150,2120,96,1,125],ticks:[-100,-50,0,25,50,100,150,250],kwx:1400,rx:246,dc:3,k:KS,v:3.852,cv:s=>3.3+.0085*s,kwh:.77,tc:27,cool:40,
+ kw:s=>s<30?125:125-(s-30)*1.5,hot:()=>[27.5,30],hotc:(k,c)=>[c-(c<40?3.5:11.5),c-1],t34:[['Охл.','вход',60,'Вход','Охл. вход'],['Охл.','выход',60,'Выход','Охл. выход']],five:['bms','SOC BMS','%'],lamps:[0,2],dg:[6,4,4,4],en:[2,3,4],tot:[0,1],
+ od:[['Odometer','41200','km'],['SOH','94.0','%']],
+ stats:[own('9120.5','8870.2'),[['SOC','71.0','%'],['SOC BMS','69.8','%'],['Charge limit','297.5','A'],['Discharge limit','480.0','A'],['PTC heater','0.0','A']],cells('3.855','3.847','8','41','17'),
+  [['Coolant in','27.5','°C'],['Coolant out','30.0','°C'],['Pump','45','%'],['DC-DC volt','14.2','V'],['DC-DC current','22.0','A']]]},
+song:{n:'BYD',t:'BYD',m:'Song Plus',demo:[90,100,200,150,1950,126,0,110],ticks:[-100,-50,0,25,50,100,150,200],kwx:1306,rx:208,dc:3,k:KS,v:3.31,cv:s=>3.2+.002*s,kwh:.72,tc:24,cool:38,
+ kw:s=>s<50?110:110-(s-50)*2.2,hot:()=>[30,2],hotc:(k,c)=>[c-1.3,2],t34:[['Средн.','',60,'Средн.','Т средняя'],['Разбр.','',20,'Разбр.','Разброс Т']],five:['bms','SOC BMS','%'],lamps:[],dg:[6,4,4,6],en:[2,3,4],tot:[0,1],
+ od:[['Odometer','28400','km'],['Full charges','61','']],
+ stats:[own('5210.0','5040.0'),[['SOC','71.0','%'],['SOC BMS','67.8','%'],['Pack temp avg','30','°C'],['Temp spread','2','°C'],['Charge sessions','212','']],
+  [['Cell volt max','3.314','V'],['Cell volt min','3.308','V'],['Cell imbalance','6','mV'],['Cell volt avg','3.311','V'],['Pack voltage','417.0','V']],
+  [['Charge total','12900','Ah'],['Discharge total','12480','Ah'],['Capacity now','146.4','Ah'],['Capacity new','150.0','Ah'],['Capacity left','97.6','%']]]},
+};
+/* выбор машины: общий для обоих скинов */
+const pick=document.createElement('div');pick.id='cars';pick.setAttribute('role','dialog');pick.setAttribute('aria-label','Выбор машины');
+pick.innerHTML=Object.entries(CARS).map(([id,c])=>`<button data-pick="${id}"><b>${c.t}</b><span>${c.m}</span></button>`).join('');
+document.body.append(pick);
+const openCars=()=>{for(const b of pick.children)b.setAttribute('aria-pressed',b.dataset.pick==car);pick.classList.add('on');pick.querySelector('[aria-pressed=true]').focus({preventScroll:true})},shutCars=()=>pick.classList.remove('on');
+pick.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');shutCars();if(b&&b.dataset.pick!=car)setCar(b.dataset.pick)});
+addEventListener('keydown',e=>{if(e.key=='Escape'&&pick.classList.contains('on')){shutCars();e.stopImmediatePropagation()}},true);
+/*END CARS*/
+const since=()=>'19.12';
+const cellsOf=(hi,lo)=>{const s=CA.step;if(!s)return{max:hi.toFixed(3),min:lo.toFixed(3),d:Math.round((hi-lo)*1000)};const h=Math.ceil(hi/s-1e-9)*s;return{max:h.toFixed(2),min:(h-s).toFixed(2),d:s*1000}};
+function carBase(){CA=CARS[car];[REG,RS,PMAX,PCAP,MASS,NC,DT,KWP]=CA.demo;K=CA.k;TICKS=CA.ticks}
+const chgKw=s=>CA.kw(s);
+
+const spd=t=>{t=(t%45+45)%45;for(let i=1;i<K.length;i++)if(t<=K[i][0]){const a=K[i-1],b=K[i],u=(t-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*u*u*(3-2*u)}return 0};
+const pwr=t=>{const ms=spd(t)/3.6,a=(spd(t+.1)-spd(t-.1))/.72;return clamp((MASS*a*ms+.4*ms**3+190*ms)/1000/(a>0?.9:1.1)+.6,-REG,PCAP)};
+const drive=t=>{const p=pwr(t),c=CA.v-p*.00082,w=Math.sin(t*2*PI/45),[st,oil]=CA.hot(w);return{p,v:Math.round(spd(t)),kw:Math.round(p),soc:71,u:(c*NC).toFixed(1),...cellsOf(c+.003,c-.004),reg:REG,tmin:DT?28.5:29,tmax:31,st,oil}};
+const LIM=80,chg=t=>{const u=(t%45)/45,soc=12+68*u,p=Math.min(1,u*22)*chgKw(soc),c=CA.cv(soc)+p*.0004,d=5+Math.round(p/40),hi=c+d*.0004,k=Math.max(0,1-u*2),tc=17+CA.tc*Math.min(1,u*1.6),eb=(soc-12)*CA.kwh,[st,oil]=CA.hotc(k,tc),x=cellsOf(hi,hi-d/1000);
+  return{raw:soc,soc:Math.floor(soc),kw:Math.round(p),...x,u:(c*NC).toFixed(1),ebat:eb.toFixed(1),ein:(eb/.93).toFixed(1),bms:(soc*.955).toFixed(1),tmin:tc-2.5,tmax:tc,st,oil,m:tc<25?0:tc<CA.cool?1:2}};
+
+/* ---------- кирпичики ---------- */
+const val=(k,x,y,z,u='',a='start',w=500)=>`<text class="v" x="${x}" y="${y}" font-size="${z}" font-weight="${w}" text-anchor="${a}"><tspan data-k="${k}"></tspan>${u&&`<tspan class="u" font-size="${Math.max(24,z*.42)}" dx="${z*.14}">${u}</tspan>`}</text>`;
+const lab=(s,x,y,a='start')=>`<text class="l" x="${x}" y="${y}" text-anchor="${a}">${s}</text>`;
+const TABS=[['Спидометр',188],['Зарядка',160],['Статистика',188]];
+function foot(cur){let x=520,s='';TABS.forEach(([n,w],i)=>{s+=`<g data-go="${i}" role="button" tabindex="0" aria-label="${n}"><rect x="${x}" y="648" width="${w}" height="58" rx="29" style="fill:${i==cur?'var(--pill)':'transparent'}"/><text x="${x+w/2}" y="686" text-anchor="middle" font-size="26" font-weight="500" style="fill:${i==cur?'var(--pillt)':'var(--mut)'}">${n}</text></g>`;x+=w+12});
+  return `<g data-car role="button" tabindex="0" aria-label="Машина ${CA.t}, выбрать другую"><rect x="60" y="648" width="298" height="58" rx="29" style="fill:var(--gnd0);stroke:var(--line);stroke-width:2"/><text x="88" y="686" font-size="26" font-weight="600">${CA.t}<tspan class="u" font-size="23" dx="10">${CA.m}</tspan></text><path d="M322 673l9 9 9-9" fill="none" stroke-width="3" stroke-linecap="round" style="stroke:var(--mut)"/></g>`+lab('Демо',384,686)+s+`<g data-mode role="button" tabindex="0" aria-label="День или ночь"><rect x="1386" y="648" width="150" height="58" rx="29" style="fill:transparent;stroke:var(--line);stroke-width:2"/><g data-icon transform="translate(1420 677)"></g><text data-modet x="1446" y="686" font-size="26" font-weight="500"></text></g>`}
+const svg=(i,name,body)=>{const[bg,fg]=body.includes("<!--cut-->")?body.split("<!--cut-->"):["",body];return`<div class="pg" role="group" aria-label="${name}"><svg viewBox="0 0 1600 720" aria-hidden="true"><defs><linearGradient id="sky${i}" x2="0" y2="1"><stop style="stop-color:var(--sky0)"/><stop offset="1" style="stop-color:var(--sky1)"/></linearGradient><linearGradient id="gnd${i}" x2="0" y2="1"><stop style="stop-color:var(--gnd0)"/><stop offset="1" style="stop-color:var(--gnd1)"/></linearGradient></defs><rect width="1600" height="720" fill="url(#sky${i})"/>${bg}</svg><canvas aria-hidden="true"></canvas><svg viewBox="0 0 1600 720">${fg}${foot(i)}</svg></div>`};
+
+/* ---------- 1. спидометр: горизонт ---------- */
+const hx=t=>800+740*t,hy=t=>380+BEND*t*t;let BEND=84;
+const arc=(a,b)=>{let s='';const n=Math.max(2,Math.ceil(Math.abs(b-a)*50));for(let i=0;i<=n;i++){const t=a+(b-a)*i/n;s+=(i?'L':'M')+hx(t).toFixed(1)+' '+hy(t).toFixed(1)}return s};
+const pt=p=>p<0?-Math.min(1,-p/RS):Math.min(1,Math.sqrt(p/PMAX));
+const TX=[920,1097,1274,1451],TK0=[['tmin','Т яч. мин',60],['tmax','Т яч. макс',60]];let TK;
+const T100s=()=>{for(let t=1.5;t<14;t+=.01)if(spd(t)>=100)return(t-1.5).toFixed(1)};
+const mk1=()=>`<defs><radialGradient id="glow"><stop data-gc stop-opacity=".62"/><stop offset=".45" data-gc stop-opacity=".2"/><stop offset="1" data-gc stop-opacity="0"/></radialGradient><clipPath id="under"><path data-g d="${arc(-1.1,1.1)}L1620 720L-20 720Z"/></clipPath></defs>
+<path data-g d="${arc(-1.1,1.1)}L1620 720L-20 720Z" fill="url(#gnd0)"/>
+<g clip-path="url(#under)"><ellipse data-glow cy="392" rx="560" ry="190" fill="url(#glow)"/></g><!--cut-->
+<path data-tr0 d="${arc(-1,-REG/RS)}" fill="none" style="stroke:var(--trk);stroke-width:8;stroke-linecap:round;stroke-dasharray:1 15"/>
+<path data-tr1 d="${arc(-REG/RS,1)}" fill="none" style="stroke:var(--trk);stroke-width:8;stroke-linecap:round"/>
+<path data-run fill="none" stroke-width="20" stroke-linecap="round"/>
+<circle data-halo r="30" opacity=".28"/><circle data-bead r="15" style="fill:var(--bead)" stroke-width="7"/>
+${TICKS.filter(p=>p&&p!=25).map(p=>{const t=clamp(pt(p),-.97,.97);return`<text class="l" data-tk="${t}" x="${hx(t)}" y="${hy(t)+44}" text-anchor="middle" font-size="24">${Math.abs(p)}</text>`}).join('')}
+<text data-toast x="800" y="58" font-size="32" font-weight="600" text-anchor="middle" style="opacity:0">0–100 за ${T100s()} с</text><g data-sp>${val('v',800,300,276,'','middle',600)}</g><text class="u" x="800" y="346" font-size="30" text-anchor="middle">км/ч</text>
+${lab('Заряд',64,76)}${val('soc',60,172,104,'%')}<rect x="64" y="200" width="300" height="14" rx="7" style="fill:var(--trk)"/><rect data-batt x="64" y="200" height="14" rx="7" style="fill:var(--ink)"/>
+${lab('Пак',64,282)}${val('u',122,282,46,'В')}
+${lab('Мощность',1536,76,'end')}<g data-kwc>${val('kw',1536,172,104,'кВт','end')}</g>
+<text x="1536" y="282" text-anchor="end"><tspan class="l">Макс. рекуперация</tspan><tspan class="v" data-k="reg" dx="14" font-size="46" style="fill:var(--reg)"></tspan><tspan class="u" dx="7" font-size="24">кВт</tspan></text>
+${[['max','Ячейка макс','В',64],['min','Ячейка мин','В',304],['d','Дельта','мВ',544]].map(([k,n,u,x])=>lab(n,x,540)+val(k,x,598,54,u)).join('')}
+<line class="ln" x1="800" y1="520" x2="800" y2="612"/>
+${TK.map(([k,n],i)=>lab(n,TX[i]-60,540)+val(k,TX[i]-60,598,54)+`<rect x="${TX[i]-60}" y="614" width="130" height="6" rx="3" style="fill:var(--trk)"/><rect data-t="${k}" x="${TX[i]-60}" y="614" height="6" rx="3" style="fill:var(--ink)"/>`).join('')}`;
+
+/* ---------- 2. зарядка: батарея как главный предмет ---------- */
+const BX=64,BW=1472,BY=258,BH=118,ST=[['HEATING',176,'var(--pow)'],['CONDITIONING',238,'var(--ink)'],['COOLING',176,'var(--grid)']];
+let sx;const mk2=(_=sx=CA.lamps.length==2?629:505)=>`<defs><clipPath id="bat"><rect data-fill x="${BX}" y="${BY}" height="${BH}" rx="26"/></clipPath><linearGradient id="sh"><stop style="stop-color:var(--shine)" stop-opacity="0"/><stop offset=".8" style="stop-color:var(--shine)" stop-opacity=".5"/><stop offset="1" style="stop-color:var(--shine)" stop-opacity="0"/></linearGradient></defs>
+<rect x="${BX}" y="${BY}" width="${BW}" height="${BH}" rx="26" style="fill:var(--trk)"/>
+<g clip-path="url(#bat)"><rect x="${BX}" y="${BY}" width="${BW}" height="${BH}" style="fill:var(--reg)"/>${[0,1,2].map(i=>`<rect data-sh="${i}" y="${BY}" width="260" height="${BH}" fill="url(#sh)"/>`).join('')}</g>
+${[1,2,3].map(i=>`<rect x="${BX+BW*i/4-2}" y="${BY}" width="4" height="${BH}" style="fill:var(--sky1)" opacity=".7"/>`).join('')}
+<!--cut-->${val('soc',56,212,212,'%','start',600)}
+${lab('Мощность',1536,76,'end')}${val('kw',1536,212,132,'кВт','end')}
+${ST.map(([n,w],i)=>{if(!CA.lamps.includes(i))return'';const x=sx;sx+=w+10;return`<g data-st="${i}"><rect x="${x}" y="152" width="${w}" height="60" rx="30" stroke-width="2"/><text x="${x+w/2}" y="191" text-anchor="middle" font-size="25" font-weight="500">${n}</text></g>`}).join('')}
+<rect x="${BX+BW*LIM/100-2.5}" y="${BY-10}" width="5" height="${BH+20}" rx="2.5" style="fill:var(--ink)"/>${lab('Лимит 80 %',BX+BW*LIM/100+18,BY+BH/2+9)}
+${[['max','Ячейка макс','В'],['min','Ячейка мин','В'],['d','Дельта','мВ'],['u','Пак','В'],CA.five,['tmin','Т яч. мин',''],['tmax','Т яч. макс',''],['st',TK[2][1],''],['oil',TK[3][1],''],['ebat','В батарею','кВт·ч']].map(([k,n,u],i)=>{const x=64+i%5*300,y=i<5?432:542;return lab(n,x,y)+val(k,x,y+54,52,u)}).join('')}
+<line class="ln" x1="64" y1="508" x2="1536" y2="508"/>`;
+
+/* ---------- 3. статистика ---------- */
+const fix=(s,x,y,z,u,a='start')=>`<text class="v" x="${x}" y="${y}" font-size="${z}" text-anchor="${a}"><tspan data-n>${s}</tspan>${u&&`<tspan class="u" font-size="${Math.max(22,z*.42)}" dx="${z*.16}">${u}</tspan>`}</text>`;
+let E,SUM,LS,OD;
+function carData(){carBase();const g=CA.stats[0],cl=['var(--grid)','var(--grid2)','var(--reg)'];TK=[...TK0,...CA.t34.map((t,i)=>[['st','oil'][i],t[4],t[2]])];
+  E=CA.en.map((k,i)=>[g[k][0].replace('19.12',since()),+g[k][1],cl[i]]);SUM=E.reduce((a,e)=>a+e[1],0);LS=CA.stats.slice(1);OD=[CA.od[0][1].replace(/\B(?=(\d{3})+$)/g,' '),CA.od[1][1],g[CA.tot[0]][1],g[CA.tot[1]][1]]}
+let ex;const mk3=(_=ex=64)=>`${lab('Odometer',64,62)}${fix(OD[0],60,138,82,'km')}${lab(CA.od[1][0],575,62)}${fix(OD[1],571,138,82,CA.od[1][2])}
+${lab('Charge total',1086,62)}${fix(OD[2],1536,66,44,'kWh','end')}${lab('Discharge total',1086,128)}${fix(OD[3],1536,132,44,'kWh','end')}
+${E.map((e,i)=>{const w=1472*e[1]/SUM-(i<2?6:0),x=ex;ex+=w+6;return`<rect data-bar x="${x}" y="172" width="${w}" height="34" rx="8" style="fill:${e[2]}"/>`}).join('')}
+${E.map((e,i)=>{const x=64+i*511;return`<circle cx="${x+9}" cy="243" r="9" style="fill:${e[2]}"/>`+lab(e[0],x+30,252)+fix(e[1].toFixed(1),x+450,254,36,'kWh','end')}).join('')}
+${LS.map((g,i)=>g.map((r,j)=>{const x=64+i*511,y=338+j*64;return`<line class="ln" x1="${x}" y1="${y-44}" x2="${x+450}" y2="${y-44}"/>`+lab(r[0],x,y)+fix(r[1],x+450,y+2,38,r[2],'end')}).join('')).join('')}`;
+
+/* ---------- обновление ---------- */
+const list=$('list');let S=[],keys,el,CV,CX,toast,spg,gp,tr0,tr1,tks,nums,brs,T100=0,col='',lastN=-1,oldB=0;
+const q=(i,s)=>S[i].querySelector(s),qa=(i,s)=>[...S[i].querySelectorAll(s)];
+const put=(i,s)=>keys[i].forEach(e=>{const k=e.dataset.k,v=k=='tmin'||k=='tmax'?s[k].toFixed(DT)+'°':k=='st'||k=='oil'?s[k].toFixed(CA.t34[k=='st'?0:1][2]<=60?DT:0)+'°':k=='kw'?String(s.kw).replace('-','−'):String(s[k]);if(e.textContent!==v)e.textContent=v});
+function frame0(t,n){const p=pwr(t),e=pt(p);bend(p);kick(p);fx0(p,e,spd(t));const c=p<-.5?'var(--reg)':p>PMAX*.83?'var(--hot)':'var(--pow)';
+  el.run.setAttribute('d',arc(0,e));const x=hx(e),y=hy(e);for(const b of[el.bead,el.halo]){b.setAttribute('cx',x);b.setAttribute('cy',y)}
+  el.glow.setAttribute('cx',800+(x-800)*.62);el.glow.setAttribute('opacity',clamp(Math.abs(e)*1.15,.05,1));el.glow.setAttribute('rx',260+Math.abs(e)*460);
+  if(c!=col){col=c;el.run.style.stroke=c;el.bead.style.stroke=c;el.halo.style.fill=c;el.gc.forEach(g=>g.style.stopColor=c)}
+  if(n){const s=drive(t);put(0,s);el.kw.style.fill=p<-.5?'var(--reg)':p>PMAX*.83?'var(--hot)':'var(--ink)';el.batt.setAttribute('width',3*s.soc);el.t.forEach((r,i)=>r.setAttribute('width',130*clamp(s[r.dataset.t]/TK[i][2],0,1)))}}
+function frame1(t,n){const s=chg(t),w=BW*s.raw/100;fx1(s);el.fill.setAttribute('width',w);el.sh.forEach((r,i)=>r.setAttribute('x',BX-260+((t*210+i*(w+260)/3)%(w+260))));
+  if(n){put(1,s);el.soc.setAttribute('font-size',s.soc>99?158:212);el.st.forEach(g=>{const i=+g.dataset.st,on=i==s.m,[r,x]=g.children;r.style.fill=on?ST[i][2]:'transparent';r.style.stroke=on?ST[i][2]:'var(--line)';x.style.fill=on?(i?'var(--sky0)':'#0E151B'):'var(--mut)'})}}
+let fx=1;try{fx=localStorage.getItem('cc-fx')!=='0'?1:0}catch{}
+const Q=new URLSearchParams(location.search),still=matchMedia('(prefers-reduced-motion:reduce)').matches,full=()=>document.body.classList.contains('full'),vis=new Set([0,1]);
+let run=!still&&!Q.has('t'),time=+(Q.get('t')||6),last=0,cur=0,night=location.hash=='#night';
+const draw=force=>{const k=Math.floor(time*10),n=force||k!=lastN;lastN=k;if(vis.has(0))frame0(time,n);if(vis.has(1))frame1(time,n)};
+/* ---------- эффекты: холст между фоном и текстом ---------- */
+const rnd=Math.random;let col3={};
+const colors=()=>{const g=getComputedStyle(document.body);for(const k of['pow','reg','hot','mut','ink','shine'])col3[k]=g.getPropertyValue('--'+k).trim()};
+const road=Array.from({length:110},()=>({l:rnd()*2-1,s:rnd()})),warp=Array.from({length:46},()=>({a:rnd()*2*PI,r:rnd()})),emb=Array.from({length:54},()=>({u:rnd(),h:rnd(),q:rnd()})),bub=Array.from({length:80},()=>({x:rnd(),y:rnd(),z:rnd()}));
+let dt=0,waves=[],pp=0;
+function stage(i){const cv=CV[i],w=Math.round(S[i].clientWidth*Math.min(2,devicePixelRatio||1)),c=CX[i];if(!w)return 0;if(cv.width!=w){cv.width=w;cv.height=Math.round(w*.45)}c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,cv.width,cv.height);c.scale(w/1600,w/1600);c.lineCap='round';return c}
+const line=(c,x1,y1,x2,y2,w)=>{c.lineWidth=w;c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()};
+const curve=(c,dy,lw)=>{c.lineWidth=lw;c.beginPath();for(let t=-1.1;t<=1.1;t+=.05)c.lineTo(hx(t),hy(t)+dy);c.stroke()};
+function fx0(p,e,v){const c=stage(0);if(!c||!fx)return;const k=clamp(p/PMAX*1.3,0,1),rg=p<-3,clr=rg?col3.reg:p>PMAX*.83?col3.hot:p>18?col3.pow:col3.mut;
+  /* дорога: штрихи бегут от горизонта со скоростью машины */
+  c.strokeStyle=clr;for(const r of road){r.s+=dt*v*.0105*(.12+r.s);if(r.s>1){r.s-=1;r.l=rnd()*2-1}const P=s=>{const x=800+r.l*(260+s*1500);return[x,hy((x-800)/740)+6+s*s*330+s*26]},a=P(r.s),b=P(Math.max(0,r.s-v*.0011*(.15+r.s)));
+    c.globalAlpha=Math.min(1,v/35)*(.2+.5*Math.max(k,rg?.5:0))*clamp((610-a[1])/150,.16,1)*Math.min(1,r.s*7);line(c,...b,...a,1.5+r.s*5)}
+  /* встречные лучи в небе на сильном разгоне */
+  if(k>.3){c.strokeStyle=clr;for(const w of warp){w.r+=dt*(.5+k*1.6)*(.3+w.r);if(w.r>1){w.r=0;w.a=rnd()*2*PI}const R=300+w.r*760,L=26+w.r*190*k,x=Math.cos(w.a),y=Math.sin(w.a)*.62,Y=300+y*(R+L);if(Y>350)continue;c.globalAlpha=(k-.3)*.5*Math.sin(Math.min(1,w.r*1.3)*PI);line(c,800+x*R,300+y*R,800+x*(R+L),Y,2+w.r*2.5)}}
+  /* волны света от линии горизонта: вверх на разгоне, вниз на рекуперации */
+  if(dt&&pp<PMAX*.47&&p>=PMAX*.47)waves.push([time,-1]);if(dt&&pp>-35&&p<=-35)waves.push([time,1]);pp=p;waves=waves.filter(w=>time-w[0]<1.5&&time>=w[0]);
+  for(const[t0,d]of waves)for(let i=0;i<3;i++){const a=(time-t0-i*.16)/1.1;if(a<=0||a>=1)continue;const q=1-(1-a)**2;const h=d<0?col3.pow:col3.reg,g=c.createLinearGradient(330,0,1270,0);g.addColorStop(0,h+'00');g.addColorStop(.3,h);g.addColorStop(.7,h);g.addColorStop(1,h+'00');c.strokeStyle=g;c.globalAlpha=(1-a)*.7;curve(c,d*q*(d<0?330:170),7*(1-a)+1.5)}
+  /* искры над дугой: наружу при разгоне, к центру при рекуперации */
+  if(Math.abs(e)>.06){c.fillStyle=clr;for(const m of emb){m.u+=dt*(.35+m.q*.9)*(rg?-1:1);if(m.u>1){m.u=0;m.h=rnd()}if(m.u<0){m.u=1;m.h=rnd()}const t=m.u*e,life=Math.sin(m.u*PI);c.globalAlpha=life*(.35+.6*Math.abs(e));c.beginPath();c.arc(hx(t),hy(t)-13-m.h*(16+66*Math.abs(e))*life,1.6+m.q*4,0,7);c.fill()}}
+  c.globalAlpha=1}
+function fx1(s){const c=stage(1);if(!c||!fx)return;const w=BW*s.raw/100,X=BX+w,f=s.kw/KWP;
+  c.save();c.beginPath();c.roundRect(BX,BY,w,BH,26);c.clip();c.fillStyle=col3.shine;
+  for(const b of bub){b.x+=dt*(.05+f*.42)*(.35+b.z)*600/Math.max(w,200);if(b.x>1){b.x=0;b.y=rnd()}c.globalAlpha=.2+.55*b.z*Math.sin(b.x*PI);const h=1.5+b.z*2.5,L=(16+b.z*90)*(.3+f);c.beginPath();c.roundRect(BX+b.x*(w+L)-L,BY+10+b.y*(BH-20)+Math.sin(time*2+b.y*9)*3,L,h,h/2);c.fill()}
+  c.restore();
+  /* фронт заряда дышит и светит вперёд */
+  const u=.5+.5*Math.sin(time*5),g=c.createLinearGradient(X-10,0,X+150,0);c.globalAlpha=(.35+.4*u)*Math.max(.25,f);g.addColorStop(0,col3.reg);g.addColorStop(1,col3.reg+'00');c.fillStyle=g;c.save();c.beginPath();c.rect(BX,BY,BW,BH);c.roundRect(BX,BY,w,BH,26);c.clip('evenodd');c.beginPath();c.roundRect(X-60,BY,210,BH,26);c.fill();c.restore();c.globalAlpha=1}
+/* разгон 0–100: время появляется на 4 секунды */
+function bend(p){const b=fx?84-30*clamp(p/PMAX,0,1)+8*clamp(-p/REG,0,1):84;if(Math.abs(b-oldB)<.15)return;oldB=BEND=b;const d=arc(-1.1,1.1)+'L1620 720L-20 720Z';gp.forEach(g=>g.setAttribute('d',d));tr0.setAttribute('d',arc(-1,-REG/RS));tr1.setAttribute('d',arc(-REG/RS,1));tks.forEach(l=>l.setAttribute('y',hy(+l.dataset.tk)+44))}
+function kick(p){const k=fx?clamp(p/PMAX*1.25,-.35,1):0;spg.setAttribute('transform',`translate(800 300) skewX(${(-7*k).toFixed(2)}) scale(${(1+.07*Math.max(0,k)).toFixed(3)}) translate(-800 -300)`);const a=time%45-T100;toast.style.opacity=a>0&&a<4?Math.min(1,a*4,(4-a)*2):0}
+/* статистика набегает при открытии вкладки */
+let t3=0;
+function fx2(now){if(!t3)return;const a=clamp((now-t3)/1100,0,1),k=1-(1-a)**4;nums.forEach(n=>{let s=n.s;if(a<1){s=(n.v*k).toFixed(n.d);if(n.sp)s=s.replace(/\B(?=(\d{3})+$)/g,' ')}if(n.e.textContent!==s)n.e.textContent=s});brs.forEach((b,i)=>b.e.setAttribute('width',b.w*clamp(k*1.5-i*.25,0,1)));if(a==1)t3=0}
+function build(){list.innerHTML=svg(0,'Спидометр',mk1())+svg(1,'Зарядка',mk2())+svg(2,'Статистика',mk3());S=[...list.children];keys=[0,1].map(i=>qa(i,'[data-k]'));col='';lastN=-1;oldB=0;waves=[];
+el={run:q(0,'[data-run]'),bead:q(0,'[data-bead]'),halo:q(0,'[data-halo]'),glow:q(0,'[data-glow]'),gc:qa(0,'[data-gc]'),kw:q(0,'[data-kwc] text'),batt:q(0,'[data-batt]'),t:qa(0,'[data-t]'),fill:q(1,'[data-fill]'),soc:q(1,'[data-k=soc]').parentNode,sh:qa(1,'[data-sh]'),st:qa(1,'[data-st]')};
+CV=S.map(s=>s.querySelector('canvas'));CX=CV.map(c=>c.getContext('2d'));toast=q(0,'[data-toast]');spg=q(0,'[data-sp]');gp=qa(0,'[data-g]');tr0=q(0,'[data-tr0]');tr1=q(0,'[data-tr1]');tks=qa(0,'[data-tk]');
+T100=1.5+ +T100s();nums=qa(2,'[data-n]').map(e=>{const s=e.textContent,v=+s.replace(/\s/g,'');return{e,s,v,d:(s.split('.')[1]||'').length,sp:/\s/.test(s)}});brs=qa(2,'[data-bar]').map(e=>({e,w:+e.getAttribute('width')}))}
+function setCar(id,first){const k=cur;car=id;carData();build();$('car').textContent='Машина: '+CA.t;if(first)return;try{localStorage.setItem('cc-car',id)}catch{}theme();vis.clear();vis.add(k);io.disconnect();S.forEach(s=>io.observe(s));go(k,1);if(k==2&&fx&&!still)t3=performance.now();draw(1)}
+const SUN='<circle r="7" style="fill:var(--ink)"/>'+[0,1,2,3,4,5,6,7].map(i=>`<line x1="0" y1="-11" x2="0" y2="-15" transform="rotate(${i*45})" style="stroke:var(--ink);stroke-width:3;stroke-linecap:round"/>`).join(''),MOON='<path d="M4 -13A13 13 0 1 0 13 5A11 11 0 0 1 4 -13Z" style="fill:var(--ink)"/>';
+function theme(){document.body.classList.toggle('night',night);colors();const t=night?'День':'Ночь';$('mode').textContent=t;S.forEach(s=>{s.querySelector('[data-modet]').textContent=t;s.querySelector('[data-icon]').innerHTML=night?SUN:MOON})}
+const go=(i,now)=>{cur=clamp(i,0,2);list.scrollTo({left:cur*list.clientWidth,behavior:now||still?'auto':'smooth'})};
+const label=()=>$('pause').textContent=run?'Пауза':'Пуск';
+let tm;const show=()=>{$('nav').classList.add('on');clearTimeout(tm);tm=setTimeout(()=>$('nav').classList.remove('on'),3000)};
+const size=f=>{document.body.classList.toggle('full',f);requestAnimationFrame(()=>go(cur,1))};
+const exit=()=>{size(false);if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
+const flip=()=>{night=!night;theme()};
+let sw=0,st;list.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(()=>{if(sw==list.clientWidth)cur=Math.round(list.scrollLeft/sw)},120)});
+const act=e=>{const g=e.target.closest('[data-go]');if(g){go(+g.dataset.go);return 1}if(e.target.closest('[data-car]')){openCars();return 1}if(e.target.closest('[data-mode]')){flip();return 1}};
+list.addEventListener('click',e=>{if(!act(e)&&full())show()});
+list.addEventListener('keydown',e=>{if((e.key=='Enter'||e.key==' ')&&act(e))e.preventDefault()});
+const fxl=()=>$('fx').textContent='Эффекты: '+(fx?'вкл':'выкл');fxl();$('fx').onclick=()=>{fx=fx?0:1;try{localStorage.setItem('cc-fx',fx)}catch{}fxl();draw(1)};
+$('car').onclick=openCars;$('mode').onclick=flip;$('pause').onclick=()=>{run=!run;label()};$('exit').onclick=exit;$('big').onclick=()=>{size(true);show();document.documentElement.requestFullscreen?.().catch(()=>{})};
+addEventListener('keydown',e=>{if(e.key=='Escape'&&full())exit();if(e.key=='ArrowLeft')go(cur-1);if(e.key=='ArrowRight')go(cur+1)});
+const io=new IntersectionObserver(es=>es.forEach(e=>{const i=S.indexOf(e.target);if(e.isIntersecting){if(i==2&&!vis.has(2)&&fx&&!still&&!Q.has('t'))t3=performance.now();vis.add(i);draw(1)}else vis.delete(i)}),{root:list});
+const ro=new ResizeObserver(()=>{if(sw!=list.clientWidth){sw=list.clientWidth;go(cur,1)}});
+let c0='tesla';try{c0=localStorage.getItem('cc-car')||c0}catch{}c0=Q.get('car')||c0;setCar(CARS[c0]?c0:'tesla',1);
+theme();label();if(Q.has('t')&&pwr(time)>PMAX*.47)waves=[[time-.45,-1]];draw(1);go(+(Q.get('s')||0),1);S.forEach(s=>io.observe(s));ro.observe(list);
+const loop=t=>{dt=0;if(run){dt=Math.min(.1,(t-last)/1000);time+=dt;draw()}fx2(performance.now());last=t;requestAnimationFrame(loop)};requestAnimationFrame(loop);
+}</script></body></html>
