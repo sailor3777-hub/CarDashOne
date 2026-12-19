@@ -29,6 +29,10 @@ song:{n:'BYD',t:'BYD',m:'Song Plus',demo:[90,100,200,150,1950,126,0,110],ticks:[
   [['Cell volt max','3.314','V'],['Cell volt min','3.308','V'],['Cell imbalance','6','mV'],['Cell volt avg','3.311','V'],['Pack voltage','417.0','V']],
   [['Charge total','12900','Ah'],['Discharge total','12480','Ah'],['Capacity now','146.4','Ah'],['Capacity new','150.0','Ah'],['Capacity left','97.6','%']]]},
 };
+/* Родственные BYD: те же параметры, что у Song Plus. Число ячеек, масса и кривая зарядки нужны только макету. */
+const kin=(volt,x)=>{const s=CARS.song,st=s.stats.map(g=>g.map(f=>[...f]));st[2][4][1]=volt;st[3][2][1]='166.0';st[3][3][1]='170.0';return{...s,ticks:[-200,-100,0,50,100,200,300,400],stats:st,...x}};
+CARS.tang=kin('662.2',{m:'Tang 2022',demo:[150,200,400,380,2600,200,0,170],kwh:1.09,kw:s=>s<50?170:170-(s-50)*2.6});
+CARS.n7=kin('556.1',{n:'DENZA',t:'Denza',m:'N7 2024',demo:[150,200,400,390,2440,168,0,150],kwh:.91,kw:s=>s<50?150:150-(s-50)*2.4});
 /* выбор машины: общий для обоих скинов */
 const pick=document.createElement('div');pick.id='cars';pick.setAttribute('role','dialog');pick.setAttribute('aria-label','Выбор машины');
 pick.innerHTML=Object.entries(CARS).map(([id,c])=>`<button data-pick="${id}"><b>${c.t}</b><span>${c.m}</span></button>`).join('');

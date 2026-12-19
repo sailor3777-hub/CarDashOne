@@ -31,7 +31,7 @@ class Model(val car: Car, private val env: Env, val counters: Counters) {
             Car.TESLA -> (ac > .2 || dc > .5) && (speed ?: 0.0) < 1
             Car.KONA -> s["charging"] == 1.0
             Car.ID4 -> s["mode"] == 4.0 || s["mode"] == 6.0
-            Car.SONG -> s["chg_state"] == 3.0
+            Car.SONG, Car.TANG, Car.N7 -> s["chg_state"] == 3.0
         }
         if (on && !charging) { ein = 0.0; ebat = 0.0 }
         charging = on
@@ -40,7 +40,7 @@ class Model(val car: Car, private val env: Env, val counters: Counters) {
         if (on) {
             val gain = maxOf(0.0, -p) * h
             ebat += gain; ein += maxOf(ac, dc) * h
-            val fast = when (car) { Car.TESLA -> dc > ac; Car.KONA -> s["dc_plug"] == 1.0; Car.ID4 -> s["mode"] == 6.0; Car.SONG -> s["chg_ac"] == 0.0 }
+            val fast = when (car) { Car.TESLA -> dc > ac; Car.KONA -> s["dc_plug"] == 1.0; Car.ID4 -> s["mode"] == 6.0; Car.SONG, Car.TANG, Car.N7 -> s["chg_ac"] == 0.0 }
             if (fast) counters.dc += gain else counters.ac += gain
         } else if (p < 0) counters.regen += -p * h
     }
@@ -61,7 +61,7 @@ class Model(val car: Car, private val env: Env, val counters: Counters) {
                 rpmSamples++
                 counters.rpmFactor = if (counters.rpmFactor == 0.0) (if (rpmSamples >= 5) f else 0.0) else counters.rpmFactor + (f - counters.rpmFactor) * .02
             }
-            Car.SONG -> {                                          // под нагрузкой напряжение падает: отсюда знак тока
+            Car.SONG, Car.TANG, Car.N7 -> {                                          // под нагрузкой напряжение падает: отсюда знак тока
                 val u = s["pack_voltage"] ?: return; val i = s["pack_current"] ?: return
                 if ((s.age("pack_voltage") ?: 9999) > 700 || (s.age("pack_current") ?: 9999) > 700) return
                 val du = u - lastU; val di = i - lastI
@@ -85,7 +85,7 @@ class Model(val car: Car, private val env: Env, val counters: Counters) {
             Car.TESLA -> s["RearTempStator315"] to s["DIR_oilPumpFluidT"]
             Car.KONA -> s["motor_t"] to s["inverter_t"]
             Car.ID4 -> s["coolant_in"] to s["coolant_out"]
-            Car.SONG -> s["temp_avg"] to (if (top != null && low != null) top - low else null)
+            Car.SONG, Car.TANG, Car.N7 -> s["temp_avg"] to (if (top != null && low != null) top - low else null)
         }
         return linkedMapOf(
             "v" to speed, "p" to p, "soc" to soc, "u" to u, "max" to hi, "min" to lo, "d" to d, "reg" to reg, "tmin" to low, "tmax" to top, "st" to third, "oil" to fourth,
@@ -101,7 +101,7 @@ class Model(val car: Car, private val env: Env, val counters: Counters) {
             Car.TESLA -> when { s["VCFRONT_isActiveHeatingBattery"] == 1.0 || s["VCFRONT_hpBatteryLoadType"] == 1.0 -> 0; s["VCFRONT_hpBatteryLoadType"] == 2.0 -> 2; else -> null }
             Car.KONA -> { val h = listOfNotNull(s["heater1_t"], s["heater2_t"]).maxOrNull(); when { h != null && top != null && h > top + 8 -> 0; cooled(s["inlet_t"]) -> 2; else -> null } }
             Car.ID4 -> when { (s["ptc_a"] ?: 0.0) > 1 -> 0; cooled(s["coolant_in"]) -> 2; else -> null }
-            Car.SONG -> null
+            Car.SONG, Car.TANG, Car.N7 -> null
         }
     }
 
@@ -110,7 +110,7 @@ class Model(val car: Car, private val env: Env, val counters: Counters) {
         Car.TESLA -> listOf(s["Odometer3B6"], ratio("TotalDischargeKWh3D2", s["BattBeginningOfLifeEnergy292"]))
         Car.KONA -> listOf(s["odometer"], ratio("kwh_discharged", 64.0))
         Car.ID4 -> listOf(s["odometer"], s["soh"])
-        Car.SONG -> listOf(s["odometer"], s["full_charges"])
+        Car.SONG, Car.TANG, Car.N7 -> listOf(s["odometer"], s["full_charges"])
     }
 
     private fun stats(hi: Double?, lo: Double?, d: Double?, soc: Double?, u: Double?, low: Double?, top: Double?): List<List<Double?>> {
@@ -133,7 +133,7 @@ class Model(val car: Car, private val env: Env, val counters: Counters) {
                 listOf(soc, s["soc_bms"], s["charge_limit_a"], s["discharge_limit_a"], s["ptc_a"]),
                 listOf(hi, lo, d, s["cell_vmax_no"], s["cell_vmin_no"]),
                 listOf(s["coolant_in"], s["coolant_out"], s["pump"], s["dcdc_v"], s["dcdc_a"]))
-            Car.SONG -> listOf(own(s["kwh_charged"], s["kwh_discharged"]),
+            Car.SONG, Car.TANG, Car.N7 -> listOf(own(s["kwh_charged"], s["kwh_discharged"]),
                 listOf(soc, s["soc_bms"], s["temp_avg"], if (top != null && low != null) top - low else null, s["sessions"]),
                 listOf(hi, lo, d, if (hi != null && lo != null) (hi + lo) / 2 else null, u),
                 listOf(s["ah_charged"], s["ah_discharged"], s["ah_now"], s["ah_new"], both("ah_now", "ah_new") { a, b -> if (b > 1) a / b * 100 else 0.0 }))

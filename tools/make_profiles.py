@@ -1,5 +1,5 @@
-"""Профили машин, которые надо опрашивать. Создаёт profiles/vw-id4.json и profiles/byd-song-plus.json."""
-import json,pathlib
+"""Профили машин, которые надо опрашивать. Создаёт profiles/vw-id4.json и profiles/byd-*.json."""
+import copy,json,pathlib
 R=pathlib.Path(__file__).resolve().parent.parent/'profiles'
 def S(id,label,at,n=1,k=1,o=0,u='',signed=False,le=False,bit=None,when=None,ev='two-sources'):
     d=dict(id=id,label=label,byte=at,len=n,scale=k,offset=o,unit=u,signed=signed,evidence=ev)
@@ -57,8 +57,17 @@ byd=dict(id='byd-song-plus',name='BYD Song Plus (EV и DM-i)',bus='CAN 11 bit, 5
   dict(id='055',every=5000,signals=[S('car_on','Машина: 130 включена, 128 выключена',4,ev='one-source')]),
   dict(id='3D9',every=30000,signals=[S('odometer','Пробег',1,3,.1,u='km',le=True,when=[0,5],ev='one-source')])],
  sources=['https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3 (vehicle_byd_atto3)','https://github.com/dalathegreat/Battery-Emulator (BYD-ATTO-3)','https://github.com/meatpiHQ/wican-fw (byd)'])
+def kin(id,name,note,sure=(),drop=()):
+    """Родственная BYD: запросы те же. sure — номера, для которых машина прямо названа в источнике, остальное под вопросом."""
+    p=copy.deepcopy(byd);p.update(id=id,name=name,note=NOTE+' '+note);p['requests']=[r for r in p['requests'] if r['cmd'] not in drop]
+    for r in p['requests']+p['listen']:
+        for s in r['signals']:s['evidence']='one-source' if r.get('cmd') in sure else 'uncertain'
+    return p
+tang=kin('byd-tang','BYD Tang 2022 (EV, DM-i, DM-p)','Tang в источниках нет: всё взято от Atto 3, Seal и Dolphin, ни один запрос для Tang не подтверждён.')
+n7=kin('byd-denza-n7','Denza N7 2024','Denza N7 названа в общем списке WiCAN (заряд, напряжение, ток, ёмкость) с оговоркой «до обновления 10.2024». Остальное от Atto 3.',
+ sure=('220005','220008','220009','221FFC','221FFE'),drop=('221FFD',))
 if __name__=='__main__':
-    for p in (vw,byd):(R/(p['id']+'.json')).write_text(json.dumps(p,ensure_ascii=False,indent=1),'utf-8',newline='\n')
+    for p in (vw,byd,tang,n7):(R/(p['id']+'.json')).write_text(json.dumps(p,ensure_ascii=False,indent=1),'utf-8',newline='\n')
     k=json.loads((R/'hyundai-kona-64.json').read_text('utf-8'))
     for r in k['requests']:
         g=r.pop('group',None)

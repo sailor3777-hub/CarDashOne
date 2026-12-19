@@ -1,0 +1,439 @@
+{
+ "id": "byd-denza-n7",
+ "name": "Denza N7 2024",
+ "bus": "CAN 11 bit, 500 kbit/s",
+ "broadcast": true,
+ "note": "byte = смещение от нуля в данных ответа после эха 62 и номера. Старший байт первым, если не указано littleEndian. Всё проверить на машине. Denza N7 названа в общем списке WiCAN (заряд, напряжение, ток, ёмкость) с оговоркой «до обновления 10.2024». Остальное от Atto 3.",
+ "alive": [
+  [
+   "car_on",
+   130
+  ],
+  [
+   "chg_state",
+   3
+  ]
+ ],
+ "requests": [
+  {
+   "tx": "7E7",
+   "rx": "7EF",
+   "cmd": "220009",
+   "every": 0,
+   "signals": [
+    {
+     "id": "pack_current",
+     "label": "Ток батареи, знак уточняется сам",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.1,
+     "offset": -500,
+     "unit": "A",
+     "signed": false,
+     "evidence": "one-source",
+     "littleEndian": true
+    }
+   ]
+  },
+  {
+   "tx": "7E7",
+   "rx": "7EF",
+   "cmd": "220008",
+   "every": 0,
+   "signals": [
+    {
+     "id": "pack_voltage",
+     "label": "Напряжение пака",
+     "byte": 0,
+     "len": 2,
+     "scale": 1,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "one-source",
+     "littleEndian": true
+    }
+   ]
+  },
+  {
+   "tx": "7E7",
+   "rx": "7EF",
+   "cmd": "220005",
+   "every": 5000,
+   "signals": [
+    {
+     "id": "soc",
+     "label": "SOC на экране",
+     "byte": 0,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "%",
+     "signed": false,
+     "evidence": "one-source"
+    }
+   ]
+  },
+  {
+   "tx": "7E7",
+   "rx": "7EF",
+   "cmd": "22002D",
+   "every": 2000,
+   "signals": [
+    {
+     "id": "cell_vmax",
+     "label": "Ячейка макс",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.001,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "uncertain",
+     "littleEndian": true
+    }
+   ]
+  },
+  {
+   "tx": "7E7",
+   "rx": "7EF",
+   "cmd": "22002B",
+   "every": 2000,
+   "signals": [
+    {
+     "id": "cell_vmin",
+     "label": "Ячейка мин",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.001,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "uncertain",
+     "littleEndian": true
+    }
+   ]
+  },
+  {
+   "tx": "7E7",
+   "rx": "7EF",
+   "cmd": "220031",
+   "every": 5000,
+   "signals": [
+    {
+     "id": "cell_tmax",
+     "label": "Температура ячеек макс",
+     "byte": 0,
+     "len": 1,
+     "scale": 1,
+     "offset": -40,
+     "unit": "C",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "7E7",
+   "rx": "7EF",
+   "cmd": "22002F",
+   "every": 5000,
+   "signals": [
+    {
+     "id": "cell_tmin",
+     "label": "Температура ячеек мин",
+     "byte": 0,
+     "len": 1,
+     "scale": 1,
+     "offset": -40,
+     "unit": "C",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "7E7",
+   "rx": "7EF",
+   "cmd": "220032",
+   "every": 5000,
+   "signals": [
+    {
+     "id": "temp_avg",
+     "label": "Температура средняя",
+     "byte": 0,
+     "len": 1,
+     "scale": 1,
+     "offset": -40,
+     "unit": "C",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "7E7",
+   "rx": "7EF",
+   "cmd": "221FFC",
+   "every": 10000,
+   "signals": [
+    {
+     "id": "soc_bms",
+     "label": "SOC BMS",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.01,
+     "offset": 0,
+     "unit": "%",
+     "signed": false,
+     "evidence": "one-source",
+     "littleEndian": true
+    },
+    {
+     "id": "ah_now",
+     "label": "Ёмкость сейчас",
+     "byte": 2,
+     "len": 2,
+     "scale": 0.01,
+     "offset": 0,
+     "unit": "Ah",
+     "signed": false,
+     "evidence": "one-source",
+     "littleEndian": true
+    }
+   ]
+  },
+  {
+   "tx": "7E7",
+   "rx": "7EF",
+   "cmd": "221FFE",
+   "every": 60000,
+   "signals": [
+    {
+     "id": "ah_new",
+     "label": "Ёмкость новой",
+     "byte": 2,
+     "len": 2,
+     "scale": 0.01,
+     "offset": 0,
+     "unit": "Ah",
+     "signed": false,
+     "evidence": "one-source",
+     "littleEndian": true
+    }
+   ]
+  },
+  {
+   "tx": "7E7",
+   "rx": "7EF",
+   "cmd": "220011",
+   "every": 10000,
+   "signals": [
+    {
+     "id": "kwh_charged",
+     "label": "Всего заряжено",
+     "byte": 0,
+     "len": 2,
+     "scale": 1,
+     "offset": 0,
+     "unit": "kWh",
+     "signed": false,
+     "evidence": "uncertain",
+     "littleEndian": true
+    }
+   ]
+  },
+  {
+   "tx": "7E7",
+   "rx": "7EF",
+   "cmd": "220012",
+   "every": 10000,
+   "signals": [
+    {
+     "id": "kwh_discharged",
+     "label": "Всего отдано",
+     "byte": 0,
+     "len": 2,
+     "scale": 1,
+     "offset": 0,
+     "unit": "kWh",
+     "signed": false,
+     "evidence": "uncertain",
+     "littleEndian": true
+    }
+   ]
+  },
+  {
+   "tx": "7E7",
+   "rx": "7EF",
+   "cmd": "22000F",
+   "every": 10000,
+   "signals": [
+    {
+     "id": "ah_charged",
+     "label": "Всего заряжено",
+     "byte": 0,
+     "len": 2,
+     "scale": 1,
+     "offset": 0,
+     "unit": "Ah",
+     "signed": false,
+     "evidence": "uncertain",
+     "littleEndian": true
+    }
+   ]
+  },
+  {
+   "tx": "7E7",
+   "rx": "7EF",
+   "cmd": "220010",
+   "every": 10000,
+   "signals": [
+    {
+     "id": "ah_discharged",
+     "label": "Всего отдано",
+     "byte": 0,
+     "len": 2,
+     "scale": 1,
+     "offset": 0,
+     "unit": "Ah",
+     "signed": false,
+     "evidence": "uncertain",
+     "littleEndian": true
+    }
+   ]
+  },
+  {
+   "tx": "7E7",
+   "rx": "7EF",
+   "cmd": "22000B",
+   "every": 60000,
+   "signals": [
+    {
+     "id": "sessions",
+     "label": "Начато зарядок",
+     "byte": 0,
+     "len": 2,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "signed": false,
+     "evidence": "uncertain",
+     "littleEndian": true
+    }
+   ]
+  },
+  {
+   "tx": "7E7",
+   "rx": "7EF",
+   "cmd": "220004",
+   "every": 60000,
+   "signals": [
+    {
+     "id": "full_charges",
+     "label": "Полных зарядок",
+     "byte": 0,
+     "len": 2,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "signed": false,
+     "evidence": "uncertain",
+     "littleEndian": true
+    }
+   ]
+  }
+ ],
+ "listen": [
+  {
+   "id": "151",
+   "every": 0,
+   "signals": [
+    {
+     "id": "speed",
+     "label": "Скорость",
+     "byte": 0,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "km/h",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "id": "323",
+   "every": 3000,
+   "signals": [
+    {
+     "id": "chg_state",
+     "label": "Зарядка: 3 идёт",
+     "byte": 0,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "signed": false,
+     "evidence": "uncertain"
+    },
+    {
+     "id": "chg_ac",
+     "label": "Зарядка от AC",
+     "byte": 3,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "signed": false,
+     "evidence": "uncertain",
+     "bit": 5
+    }
+   ]
+  },
+  {
+   "id": "055",
+   "every": 5000,
+   "signals": [
+    {
+     "id": "car_on",
+     "label": "Машина: 130 включена, 128 выключена",
+     "byte": 4,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "id": "3D9",
+   "every": 30000,
+   "signals": [
+    {
+     "id": "odometer",
+     "label": "Пробег",
+     "byte": 1,
+     "len": 3,
+     "scale": 0.1,
+     "offset": 0,
+     "unit": "km",
+     "signed": false,
+     "evidence": "uncertain",
+     "littleEndian": true,
+     "when": [
+      0,
+      5
+     ]
+    }
+   ]
+  }
+ ],
+ "sources": [
+  "https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3 (vehicle_byd_atto3)",
+  "https://github.com/dalathegreat/Battery-Emulator (BYD-ATTO-3)",
+  "https://github.com/meatpiHQ/wican-fw (byd)"
+ ]
+}

@@ -172,6 +172,21 @@ class CoreTest {
         }
         val q = Rig(Car.SONG, Car.SONG, false, dbc); q.tab = 1; q.run(30.0); assertEquals(true, q.model.state()["charging"]); assertTrue(q.num("kw")!! > 40); assertTrue(q.model.counters.dc > .2); save("song-1", q, Car.SONG)
     }
+    @Test fun `Tang и Denza N7 проходят полный путь`() {
+        for ((car, hybrid) in listOf(Car.TANG to true, Car.TANG to false, Car.N7 to false)) {
+            val r = Rig(car, car, false, dbc); r.link.hybrid = hybrid; r.run(40.0)
+            assertEquals(Phase.LIVE, r.env.status.phase); assertEquals(r.world(car).v, r.num("v")!!, 6.0); assertEquals(71.0, r.num("soc")!!, 0.0); assertEquals(r.world(car).u, r.num("u")!!, 25.0); assertNull(r.num("reg"))
+            assertEquals(PollProfile.load(car).requests.map { it.cmd }.toSet(), asked(r))
+            @Suppress("UNCHECKED_CAST") val s = r.model.state()["stats"] as List<List<Double?>>
+            assertTrue("$car $s", s.drop(1).flatten().all { it != null }); assertEquals(97.6, s[3][4]!!, .05); save("${car.id}-0", r, car); save("${car.id}-2", r, car)
+            val q = Rig(car, car, false, dbc); q.tab = 1; q.run(30.0); assertEquals(true, q.model.state()["charging"]); assertTrue(q.num("kw")!! > 80); assertTrue(q.model.counters.dc > .2); save("${car.id}-1", q, car)
+        }
+    }
+    @Test fun `Tang и Denza N7 спрашивают не больше, чем Song Plus`() {
+        val known = song.requests.map { Triple(it.tx, it.rx, it.cmd) }.toSet()
+        for (car in listOf(Car.TANG, Car.N7)) assertTrue(PollProfile.load(car).requests.all { Triple(it.tx, it.rx, it.cmd) in known })
+        refused(CommandGuard(PollProfile.load(Car.N7)), "221FFD", "2E1FFC1027983A", "1003")
+    }
     @Test fun `Song Plus сам находит знак тока`() {
         for (flip in listOf(false, true)) {
             val r = Rig(Car.SONG, Car.SONG, false, dbc); r.link.flipped = flip; r.run(40.0)

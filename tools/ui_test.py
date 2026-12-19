@@ -16,7 +16,7 @@ try{await until(()=>LIVE.s.phase);over={v:0};await until(()=>LIVE.s.v===0);
 tap(0,'t1');o.tab=await at(1)&&await until(()=>did('setTab',1));tap(1,'t0');await at(0);
 refuse=true;o.picker=choose('kona');o.refusedStays=LIVE.car==='tesla';refuse=false;
 choose('kona');o.kona=did('setCar','kona')&&LIVE.car==='kona'&&LIVE.s.v===undefined;push(ST['tesla-0']);o.staleIgnored=LIVE.s.v===undefined;
-cur=ST['kona-0'];o.konaLive=await until(()=>LIVE.s.car==='kona');o.others=true;for(const c of['id4','song']){choose(c);cur=ST[c+'-0'];o.others=o.others&&did('setCar',c)&&await until(()=>LIVE.s.car===c&&LIVE.view().v!=null)}choose('tesla');cur=ST['tesla-0'];await until(()=>LIVE.s.car==='tesla');
+cur=ST['kona-0'];o.konaLive=await until(()=>LIVE.s.car==='kona');o.others=true;for(const c of['id4','song','tang','n7']){choose(c);cur=ST[c+'-0'];o.others=o.others&&did('setCar',c)&&await until(()=>LIVE.s.car===c&&LIVE.view().v!=null)}choose('tesla');cur=ST['tesla-0'];await until(()=>LIVE.s.car==='tesla');
 tap(0,'menu');o.menu=menu().classList.contains('on')&&menu().textContent.includes('Адаптер')&&getComputedStyle(menu().querySelector('p')).display==='block';
 [...menu().querySelectorAll('button')].find(b=>b.textContent==='vLinker').click();o.connect=did('connect','AA');
 over={v:60};o.menuClosesMoving=await until(()=>!menu().classList.contains('on'));tap(0,'menu');o.markerMoving=did('marker')&&!menu().classList.contains('on');

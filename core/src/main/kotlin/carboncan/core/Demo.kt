@@ -58,7 +58,7 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
     }
 
     override fun read(buf: ByteArray, timeoutMs: Long): Int {
-        val voice = when { !monitor || !carOn || wide -> null; bus == Car.TESLA -> PERIOD; bus == Car.SONG -> NOISE; else -> null }
+        val voice = when { !monitor || !carOn || wide -> null; bus == Car.TESLA -> PERIOD; bus?.byd == true -> NOISE; else -> null }
         if (out.isEmpty() && voice != null) {
             val ids = voice.keys.filter { single == it || it in filters || single == null && filters.isEmpty() }
             if (ids.isNotEmpty()) {
@@ -66,7 +66,7 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
                 val next = ids.minOf { due.getOrPut(it) { now + it % 7 } }
                 if (next - now > timeoutMs) { clock.sleep(timeoutMs); return 0 }
                 clock.sleep(next - now)
-                for (id in ids) if (due[id]!! <= next) { due[id] = next + voice[id]!!; for (d in if (bus == Car.SONG) song(id) else frames(id)) say("%03X".format(id) + hex(d) + "\r") }
+                for (id in ids) if (due[id]!! <= next) { due[id] = next + voice[id]!!; for (d in if (bus?.byd == true) byd(bus, id) else frames(id)) say("%03X".format(id) + hex(d) + "\r") }
             }
         }
         if (out.isEmpty()) { clock.sleep(timeoutMs); return 0 }
@@ -103,8 +103,8 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
     }
 
     /** BYD вещает сам, в том числе на адресах, которые есть и у Tesla. */
-    private fun song(id: Int): List<ByteArray> {
-        val w = World.at(Car.SONG, (clock.now() - t0) / 1000.0, tab() == 1); val d = ByteArray(8) { (id * 31 + it * 7 + n++).toByte() }
+    private fun byd(car: Car, id: Int): List<ByteArray> {
+        val w = World.at(car, (clock.now() - t0) / 1000.0, tab() == 1); val d = ByteArray(8) { (id * 31 + it * 7 + n++).toByte() }
         when (id) {
             0x151 -> d[0] = Math.round(w.v).toByte()
             0x323 -> { d[0] = if (w.charging) 3 else 0; d[3] = 0 }
@@ -119,7 +119,7 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
         clock.sleep(35)
         val r = profile?.requests?.firstOrNull { it.tx.takeLast(6) == header && it.cmd == c && it.rx == rx && it.wide == wide && (!wide || priority == it.tx.take(2)) }
         if (r == null) { reply("NO DATA"); return }
-        if (bus == Car.SONG && c == (if (hybrid) "221FFC" else "221FFD")) { reply("7EF037F2231AAAAAAAA"); return }
+        if (bus?.byd == true && c == (if (hybrid) "221FFC" else "221FFD")) { reply("7EF037F2231AAAAAAAA"); return }
         val w = World.at(bus!!, (clock.now() - t0) / 1000.0, tab() == 1)
         val p = ByteArray(r.size + 3); val amps = if (carOn) w.p * 1000 / w.u else .4
         val common = mapOf("pack_voltage" to w.u, "pack_current" to if (flipped) -amps else amps, "cell_tmax" to w.tmax, "cell_tmin" to w.tmin, "cell_vmax" to w.hi, "cell_vmax_no" to 41.0, "cell_vmin" to w.lo, "cell_vmin_no" to 17.0,
@@ -131,7 +131,7 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
                 "aux_v" to 14.1, "aux_a" to -2.4, "aux_soc" to 88.0, "odometer" to 71350.0)
             Car.ID4 -> mapOf("mode" to if (w.charging) 6.0 else if (carOn) 1.0 else 0.0, "soc_bms" to (w.soc + 6.4) * 46 / 51, "coolant_in" to w.st, "coolant_out" to w.oil, "charge_limit_a" to 110_000 / w.u, "discharge_limit_a" to 480.0, "ptc_a" to if (w.mode == 0) 14.0 else 0.0,
                 "pump" to 45.0, "kwh_charged" to 9120.5, "kwh_discharged_raw" to -8870.2, "soh" to 94.0, "dcdc_a" to 22.0, "dcdc_v" to 14.2, "odometer" to 41200.0)
-            else -> mapOf("temp_avg" to w.st, "ah_now" to 146.4, "ah_new" to 150.0, "kwh_charged" to 5210.0, "kwh_discharged" to 5040.0, "ah_charged" to 12900.0, "ah_discharged" to 12480.0, "sessions" to 212.0, "full_charges" to 61.0)
+            else -> mapOf("temp_avg" to w.st, "ah_now" to if (bus == Car.SONG) 146.4 else 166.0, "ah_new" to if (bus == Car.SONG) 150.0 else 170.0, "kwh_charged" to 5210.0, "kwh_discharged" to 5040.0, "ah_charged" to 12900.0, "ah_discharged" to 12480.0, "sessions" to 212.0, "full_charges" to 61.0)
         }
         for (s in r.signals) s.store(p, own[s.id] ?: common[s.id] ?: if (s.id.startsWith("cell")) (w.hi + w.lo) / 2 else 0.0)
         val full = ByteArray(c.length / 2) { c.substring(it * 2, it * 2 + 2).toInt(16).toByte() }.also { it[0] = (it[0] + 0x40).toByte() } + p.copyOf(r.size)
@@ -162,6 +162,8 @@ class World(val v: Double, val p: Double, val u: Double, val hi: Double, val lo:
             Car.KONA to Spec(98, .02, .02, 90.0, 160.0, 1760, false, 3.852, { 3.3 + .0085 * it }, 24, 38, { if (it < 40) 75.0 else if (it < 57) 75 - (it - 40) * 1.1 else if (it < 72) 56 - (it - 57) * 1.3 else 36 - (it - 72) * 1.3 }),
             Car.ID4 to Spec(96, 1 / 4096.0, .008, 110.0, 150.0, 2120, false, 3.852, { 3.3 + .0085 * it }, 27, 40, { if (it < 30) 125.0 else 125 - (it - 30) * 1.5 }),
             Car.SONG to Spec(126, .001, .006, 90.0, 150.0, 1950, false, 3.31, { 3.2 + .002 * it }, 24, 38, { if (it < 50) 110.0 else 110 - (it - 50) * 2.2 }),
+            Car.TANG to Spec(200, .001, .006, 150.0, 380.0, 2600, false, 3.31, { 3.2 + .002 * it }, 24, 38, { if (it < 50) 170.0 else 170 - (it - 50) * 2.6 }),
+            Car.N7 to Spec(168, .001, .006, 150.0, 390.0, 2440, false, 3.31, { 3.2 + .002 * it }, 24, 38, { if (it < 50) 150.0 else 150 - (it - 50) * 2.4 }),
         )
         private fun speed(k: DoubleArray, t0: Double): Double {
             val t = ((t0 % 45) + 45) % 45
@@ -172,7 +174,7 @@ class World(val v: Double, val p: Double, val u: Double, val hi: Double, val lo:
             val s = SPEC[car]!!
             fun make(v: Double, p: Double, c: Double, soc: Double, low: Double, top: Double, hot: Pair<Double, Double>, mode: Int): World {
                 val hi = Math.ceil((c + .0032) / s.step - 1e-9) * s.step; val lo = hi - Math.rint(s.spread / s.step) * s.step
-                val (st, oil) = when (car) { Car.ID4 -> (if (mode == 2) low - 9 else low - 1) to top - 1; Car.SONG -> (low + top) / 2 to 0.0; else -> hot }
+                val (st, oil) = when (car) { Car.ID4 -> (if (mode == 2) low - 9 else low - 1) to top - 1; Car.SONG, Car.TANG, Car.N7 -> (low + top) / 2 to 0.0; else -> hot }
                 return World(v, p, c * s.cells, hi, lo, soc, low, top, st, oil, charge, mode)
             }
             if (charge) {
