@@ -5,7 +5,7 @@ R = pathlib.Path(__file__).resolve().parent.parent
 OUT = R / 'app/src/main/assets'
 
 CARS = (R / 'design/cars.js').read_text('utf-8')
-for f in ('amplifier.html', 'horizon.html'):          # список машин — один на все файлы
+for f in ('amplifier.html', 'horizon.html', 'fighter.html'):          # список машин — один на все файлы
     q = R / 'design' / f; t = q.read_text('utf-8')
     n = re.sub(r'/\*CARS\*/.*?/\*END CARS\*/', lambda m: '/*CARS*/\n' + CARS + '/*END CARS*/', t, flags=re.S)
     if n != t: q.write_text(n, 'utf-8', newline='\n')
@@ -111,4 +111,9 @@ h.r("try{localStorage.setItem('cc-car',id)}catch{}", "")
 h.r("let c0='tesla';try{c0=localStorage.getItem('cc-car')||c0}catch{}", "let c0=LIVE.car0;LIVE.own=[[()=>'Эффекты: '+(fx?'вкл':'выкл'),()=>$('fx').click()]];")
 h.r("const loop=t=>{", "const loop=t=>{LIVE.tab(cur);")
 h.save()
+
+# ---------------------------------------------------------------- ИСТРЕБИТЕЛЬ: макет сам берёт данные из LIVE, если он есть
+f = S('fighter.html')
+f.common('fighter', ':root{--menu:#1B2626f7;--menut:#EDEBDD}body.night{--menu:#0d0504f7;--menut:#E87456}\n')
+f.save()
 print('готово:', *(f'{p.name} {p.stat().st_size}' for p in sorted(OUT.glob('*.html'))))

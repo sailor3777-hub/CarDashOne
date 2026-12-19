@@ -8,8 +8,8 @@ shutil.copytree(R/'app/src/main/assets',W/'a')
 EDGE=r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 st={p.stem:json.loads(p.read_text('utf-8')) for p in (R/'core/build/ui-states').glob('*.json')}
 none={'car':'tesla','phase':'SILENT','text':'Машина молчит. Проверьте кабель, зажигание и выбор машины','since':'19.12','demo':False,'stats':[],'od':[]}
-jobs=[(sk,n,int(n[-1]),n.split('-')[0],n in('kona-1','id4-2','song-0') if sk[0]=='a' else n in('tesla-1','id4-0'),st[n],'') for sk in('amplifier','horizon') for n in sorted(st)]
-jobs+=[(sk,'none',0,'tesla',False,none,'') for sk in('amplifier','horizon')]+[(sk,'cars',0,'id4',False,st['id4-0'],'openCars();') for sk in('amplifier','horizon')]+[(sk,'menu',0,'tesla',False,{**st['tesla-0'],'text':'Связь есть','adapter':'ELM327 v1.5','volt':14.1,'rate':412,'loss':0.4,'fast':True,'v':0},'LIVE.open();') for sk in('amplifier','horizon')]
+jobs=[(sk,n,int(n[-1]),n.split('-')[0],n in('kona-1','id4-2','song-0') if sk[0]=='a' else n in('tesla-1','id4-0')if sk[0]=='h' else n in('tesla-2','kona-1','tang-0'),st[n],'') for sk in('amplifier','horizon','fighter') for n in sorted(st)]
+jobs+=[(sk,'none',0,'tesla',False,none,'') for sk in('amplifier','horizon','fighter')]+[(sk,'cars',0,'id4',False,st['id4-0'],'openCars();') for sk in('amplifier','horizon','fighter')]+[(sk,'menu',0,'tesla',False,{**st['tesla-0'],'text':'Связь есть','adapter':'ELM327 v1.5','volt':14.1,'rate':412,'loss':0.4,'fast':True,'v':0},'LIVE.open();') for sk in('amplifier','horizon','fighter')]
 if len(sys.argv)>2:jobs=[j for j in jobs if j[0] in sys.argv[2:]]
 def shot(j):
     sk,n,tab,car,night,s,extra=j
@@ -22,7 +22,7 @@ def shot(j):
     err=[l for l in r.stderr.decode('utf-8','replace').splitlines() if 'JSERR' in l or 'Uncaught' in l]
     return sk,n,err,o
 with ThreadPoolExecutor(4) as ex:res=list(ex.map(shot,jobs))
-for sk in('amplifier','horizon'):
+for sk in('amplifier','horizon','fighter'):
     if not any(k==sk for k,*_ in res):continue
     im=[(n,Image.open(o).convert('RGB').resize((800,360))) for k,n,_,o in res if k==sk];c=Image.new('RGB',(1600,360*((len(im)+1)//2)))
     for i,(_,x) in enumerate(im):c.paste(x,(800*(i%2),360*(i//2)))

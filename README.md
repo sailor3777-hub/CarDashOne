@@ -43,6 +43,8 @@ adb forward tcp:35000 tcp:35000
 adb pull /sdcard/Android/data/local.carboncan/files/logs logs
 ```
 
+Скины: «Усилитель», «Горизонт» и «Истребитель» (приборы Су-27). Выбираются в «Меню».
+
 ## Безопасность
 
 Все команды адаптеру идут через `CommandGuard` ([Elm.kt](core/src/main/kotlin/carboncan/core/Elm.kt)). Tesla только слушаем. Остальные машины получают только запросы чтения из своего [профиля](profiles/), и лишь после проверки, что это не Tesla. Ослаблять список нельзя.

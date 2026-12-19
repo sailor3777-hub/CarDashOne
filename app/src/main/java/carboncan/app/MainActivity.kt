@@ -88,7 +88,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun marker() = Hub.marker()
         @JavascriptInterface fun journal(): String = Hub.run.env.status.journal().joinToString("\n")
         @JavascriptInterface fun skin(name: String) {
-            if (name != "amplifier" && name != "horizon") return
+            if (name !in setOf("amplifier", "horizon", "fighter")) return
             getSharedPreferences("ui", MODE_PRIVATE).edit().putString("skin", name).apply(); runOnUiThread { load(name) }
         }
         @JavascriptInterface fun tap() { web.post { web.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY) } }

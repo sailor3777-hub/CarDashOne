@@ -25,7 +25,7 @@ L.view = () => {
   return { ...s, v, p: p ?? 0, hasP: p != null, pk };
 };
 L.busy = () => L.s.phase !== 'LIVE' || (L.s.p ?? 0) > 150 || performance.now() - L.at > 2500;
-L.status = () => L.s.demo ? 'Демо' : ({ LIVE: 'Связь', IDLE: 'Меню', CONNECTING: 'Ищу…', INIT: 'Ищу…', SLEEP: 'Спит', SILENT: 'Молчит', LOST: 'Обрыв', WRONG_CAR: 'Tesla?', UNSAFE: 'Стоп' })[L.s.phase] || 'Меню';
+L.status = () => L.s.demo ? 'Демо' : ({ LIVE: 'Связь', IDLE: 'Меню', CONNECTING: 'Ищу…', INIT: 'Ищу…', SLEEP: 'Спит', SILENT: 'Молчит', LOST: 'Обрыв', WRONG_CAR: 'Tesla?', UNSAFE: 'Стоп', WEAK: 'Адаптер' })[L.s.phase] || 'Меню';
 L.good = () => L.s.phase === 'LIVE';
 L.setCar = id => { if (C('setCar', id) === false) return false; L.car = id; L.s = {}; v = p = null; pk = 0; if (B) L.since = JSON.parse(B.info()).since; return true };
 let tab = -1; L.tab = i => { if (i !== tab) { tab = i; C('setTab', i) } };
@@ -60,7 +60,7 @@ function build() {
     $('div', { class: 'r' }, text, b('Закрыть', L.close)), line,
     $('p', {}, 'Адаптер'), list,
     $('div', { class: 'r' }, rec, b('Маркер', () => C('marker')), b('Отключить', () => C('disconnect')), b('Разбудить опрос', () => C('wake'))),
-    $('div', { class: 'r' }, b(L.skin === 'horizon' ? 'Скин: Усилитель' : 'Скин: Горизонт', () => C('skin', L.skin === 'horizon' ? 'amplifier' : 'horizon')), ...own),
+    $('p', {}, 'Скин'), $('div', { class: 'r' }, ...[['amplifier', 'Усилитель'], ['horizon', 'Горизонт'], ['fighter', 'Истребитель']].map(([k, n]) => b(n, () => { if (k !== L.skin) C('skin', k) }, { 'aria-pressed': k === L.skin })), ...own),
     $('details', {}, $('summary', {}, 'Журнал связи'), log));
   document.body.append(menu);
 }

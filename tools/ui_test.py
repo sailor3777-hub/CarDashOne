@@ -16,7 +16,7 @@ try{await until(()=>LIVE.s.phase);over={v:0};await until(()=>LIVE.s.v===0);
 tap(0,'t1');o.tab=await at(1)&&await until(()=>did('setTab',1));tap(1,'t0');await at(0);
 refuse=true;o.picker=choose('kona');o.refusedStays=LIVE.car==='tesla';refuse=false;
 choose('kona');o.kona=did('setCar','kona')&&LIVE.car==='kona'&&LIVE.s.v===undefined;push(ST['tesla-0']);o.staleIgnored=LIVE.s.v===undefined;
-cur=ST['kona-0'];o.konaLive=await until(()=>LIVE.s.car==='kona');o.others=true;for(const c of['id4','song','tang','n7']){choose(c);cur=ST[c+'-0'];o.others=o.others&&did('setCar',c)&&await until(()=>LIVE.s.car===c&&LIVE.view().v!=null)}choose('tesla');cur=ST['tesla-0'];await until(()=>LIVE.s.car==='tesla');
+cur=ST['kona-0'];o.konaLive=await until(()=>LIVE.s.car==='kona');o.others=true;for(const c of['id4','song','tang','n7','ford']){choose(c);cur=ST[c+'-0'];o.others=o.others&&did('setCar',c)&&await until(()=>LIVE.s.car===c&&LIVE.view().v!=null)}choose('tesla');cur=ST['tesla-0'];await until(()=>LIVE.s.car==='tesla');
 tap(0,'menu');o.menu=menu().classList.contains('on')&&menu().textContent.includes('Адаптер')&&getComputedStyle(menu().querySelector('p')).display==='block';
 [...menu().querySelectorAll('button')].find(b=>b.textContent==='vLinker').click();o.connect=did('connect','AA');
 over={v:60};o.menuClosesMoving=await until(()=>!menu().classList.contains('on'));tap(0,'menu');o.markerMoving=did('marker')&&!menu().classList.contains('on');
@@ -26,7 +26,7 @@ o.toast=await until(()=>LIVE.toast(),5000);o.time=LIVE.toast()?.text;clearInterv
 o.goesStale=await until(()=>LIVE.view().v==null&&!LIVE.view().hasP,4000);}catch(e){o.error=String(e.stack)}
 console.log('RESULT'+JSON.stringify(o))})()</script></body>'''
 def run(sk):
-    t=(W/'a'/f'{sk}.html').read_text('utf-8').replace('<script src="live.js">',PRE+'<script src="live.js">').replace('</body>',POST%(json.dumps(st),'true' if sk=='amplifier' else 'false'))
+    t=(W/'a'/f'{sk}.html').read_text('utf-8').replace('<script src="live.js">',PRE+'<script src="live.js">').replace('</body>',POST%(json.dumps(st),'false' if sk=='horizon' else 'true'))
     f=W/'a'/f'{sk}-t.html';f.write_text(t,'utf-8')
     p=subprocess.Popen([EDGE,'--headless=new','--disable-gpu','--enable-logging=stderr','--allow-file-access-from-files',f'--user-data-dir={W/sk}','--window-size=1200,540','--remote-debugging-port=0',f.as_uri()],stderr=subprocess.PIPE,stdout=subprocess.DEVNULL)
     import threading;k=threading.Timer(60,p.kill);k.start();bad=[]
@@ -39,6 +39,6 @@ def run(sk):
     finally:k.cancel();p.kill()
 ok=True
 with ThreadPoolExecutor(2) as ex:
-    for sk,r,bad in ex.map(run,('amplifier','horizon')):
+    for sk,r,bad in ex.map(run,('amplifier','horizon','fighter')):
         r=r.replace('\\"','"') if '\\"' in r else r;print(sk,r,*bad);ok&='false' not in r and 'error' not in r and not bad
 print('ИТОГ:','всё прошло' if ok else 'ЕСТЬ СБОИ');sys.exit(not ok)
