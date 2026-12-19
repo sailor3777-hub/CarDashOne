@@ -63,7 +63,7 @@ def kin(id,name,note,sure=(),drop=()):
     for r in p['requests']+p['listen']:
         for s in r['signals']:s['evidence']='one-source' if r.get('cmd') in sure else 'uncertain'
     return p
-tang=kin('byd-tang','BYD Tang 2022 (EV, DM-i, DM-p)','Tang в источниках нет: всё взято от Atto 3, Seal и Dolphin, ни один запрос для Tang не подтверждён.')
+tang=kin('byd-tang','BYD Tang EV 2022','Tang в источниках нет: всё взято от Atto 3, Seal и Dolphin, ни один запрос для Tang не подтверждён.',drop=('221FFD',))
 n7=kin('byd-denza-n7','Denza N7 2024','Denza N7 названа в общем списке WiCAN (заряд, напряжение, ток, ёмкость) с оговоркой «до обновления 10.2024». Остальное от Atto 3.',
  sure=('220005','220008','220009','221FFC','221FFE'),drop=('221FFD',))
 if __name__=='__main__':

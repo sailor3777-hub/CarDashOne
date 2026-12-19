@@ -1,6 +1,6 @@
 {
  "id": "byd-tang",
- "name": "BYD Tang 2022 (EV, DM-i, DM-p)",
+ "name": "BYD Tang EV 2022",
  "bus": "CAN 11 bit, 500 kbit/s",
  "broadcast": true,
  "note": "byte = смещение от нуля в данных ответа после эха 62 и номера. Старший байт первым, если не указано littleEndian. Всё проверить на машине. Tang в источниках нет: всё взято от Atto 3, Seal и Dolphin, ни один запрос для Tang не подтверждён.",
@@ -192,38 +192,6 @@
     {
      "id": "ah_now",
      "label": "Ёмкость сейчас",
-     "byte": 2,
-     "len": 2,
-     "scale": 0.01,
-     "offset": 0,
-     "unit": "Ah",
-     "signed": false,
-     "evidence": "uncertain",
-     "littleEndian": true
-    }
-   ]
-  },
-  {
-   "tx": "7E7",
-   "rx": "7EF",
-   "cmd": "221FFD",
-   "every": 10000,
-   "signals": [
-    {
-     "id": "soc_bms",
-     "label": "SOC BMS (батареи DM)",
-     "byte": 0,
-     "len": 2,
-     "scale": 0.01,
-     "offset": 0,
-     "unit": "%",
-     "signed": false,
-     "evidence": "uncertain",
-     "littleEndian": true
-    },
-    {
-     "id": "ah_now",
-     "label": "Ёмкость сейчас (батареи DM)",
      "byte": 2,
      "len": 2,
      "scale": 0.01,
