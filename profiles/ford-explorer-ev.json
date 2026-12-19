@@ -1,0 +1,445 @@
+{
+ "id": "ford-explorer-ev",
+ "name": "Ford Explorer EV (платформа MEB)",
+ "bus": "CAN 29 bit, 500 kbit/s",
+ "note": "byte = смещение от нуля в данных ответа после эха 62 и номера. Старший байт первым, если не указано littleEndian. Всё проверить на машине. Блоки те же, что у VW ID.4: Explorer EV назван в списке MEB проекта WiCAN (заряд, режим, напряжение, ток, пробег), владельцы пишут, что профиль ID.4 подходит. Заряд по этой формуле у части владельцев на 1-2 % выше приборов. Остальное от ID.4.",
+ "alive": [
+  [
+   "mode",
+   1
+  ],
+  [
+   "mode",
+   4
+  ],
+  [
+   "mode",
+   6
+  ]
+ ],
+ "requests": [
+  {
+   "tx": "17FC007B",
+   "rx": "17FE007B",
+   "cmd": "221E3D",
+   "every": 0,
+   "signals": [
+    {
+     "id": "pack_current",
+     "label": "Ток батареи, расход плюс",
+     "byte": 0,
+     "len": 4,
+     "scale": -0.01,
+     "offset": 1500,
+     "unit": "A",
+     "signed": false,
+     "evidence": "one-source"
+    }
+   ]
+  },
+  {
+   "tx": "17FC007B",
+   "rx": "17FE007B",
+   "cmd": "221E3B",
+   "every": 0,
+   "signals": [
+    {
+     "id": "pack_voltage",
+     "label": "Напряжение пака",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.25,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "one-source"
+    }
+   ]
+  },
+  {
+   "tx": "17FC007B",
+   "rx": "17FE007B",
+   "cmd": "22F40D",
+   "every": 0,
+   "signals": [
+    {
+     "id": "speed",
+     "label": "Скорость",
+     "byte": 0,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "km/h",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "17FC007B",
+   "rx": "17FE007B",
+   "cmd": "227448",
+   "every": 2000,
+   "signals": [
+    {
+     "id": "mode",
+     "label": "Режим: 0 стоянка, 1 езда, 4 AC, 6 DC",
+     "byte": 0,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "signed": false,
+     "evidence": "one-source"
+    }
+   ]
+  },
+  {
+   "tx": "17FC007B",
+   "rx": "17FE007B",
+   "cmd": "22028C",
+   "every": 5000,
+   "signals": [
+    {
+     "id": "soc_bms",
+     "label": "SOC BMS",
+     "byte": 0,
+     "len": 1,
+     "scale": 0.4,
+     "offset": 0,
+     "unit": "%",
+     "signed": false,
+     "evidence": "one-source"
+    },
+    {
+     "id": "soc",
+     "label": "SOC на экране (пересчёт из BMS)",
+     "byte": 0,
+     "len": 1,
+     "scale": 0.44347826086956527,
+     "offset": -6.4,
+     "unit": "%",
+     "signed": false,
+     "evidence": "one-source"
+    }
+   ]
+  },
+  {
+   "tx": "17FC007B",
+   "rx": "17FE007B",
+   "cmd": "221E33",
+   "every": 2000,
+   "signals": [
+    {
+     "id": "cell_vmax",
+     "label": "Ячейка макс",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.000244140625,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "uncertain"
+    },
+    {
+     "id": "cell_vmax_no",
+     "label": "Ячейка макс, номер",
+     "byte": 3,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "17FC007B",
+   "rx": "17FE007B",
+   "cmd": "221E34",
+   "every": 2000,
+   "signals": [
+    {
+     "id": "cell_vmin",
+     "label": "Ячейка мин",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.000244140625,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "uncertain"
+    },
+    {
+     "id": "cell_vmin_no",
+     "label": "Ячейка мин, номер",
+     "byte": 3,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "17FC007B",
+   "rx": "17FE007B",
+   "cmd": "221E0E",
+   "every": 5000,
+   "signals": [
+    {
+     "id": "cell_tmax",
+     "label": "Температура ячеек макс",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.015625,
+     "offset": 0,
+     "unit": "C",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "17FC007B",
+   "rx": "17FE007B",
+   "cmd": "221E0F",
+   "every": 5000,
+   "signals": [
+    {
+     "id": "cell_tmin",
+     "label": "Температура ячеек мин",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.015625,
+     "offset": 0,
+     "unit": "C",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "17FC007B",
+   "rx": "17FE007B",
+   "cmd": "22189D",
+   "every": 5000,
+   "signals": [
+    {
+     "id": "coolant_out",
+     "label": "Охлаждение батареи, выход",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.015625,
+     "offset": 0,
+     "unit": "C",
+     "signed": false,
+     "evidence": "uncertain"
+    },
+    {
+     "id": "coolant_in",
+     "label": "Охлаждение батареи, вход",
+     "byte": 2,
+     "len": 2,
+     "scale": 0.015625,
+     "offset": 0,
+     "unit": "C",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "17FC007B",
+   "rx": "17FE007B",
+   "cmd": "221E1B",
+   "every": 5000,
+   "signals": [
+    {
+     "id": "charge_limit_a",
+     "label": "Предел тока заряда",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.2,
+     "offset": 0,
+     "unit": "A",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "17FC007B",
+   "rx": "17FE007B",
+   "cmd": "221E1C",
+   "every": 10000,
+   "signals": [
+    {
+     "id": "discharge_limit_a",
+     "label": "Предел тока разряда",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.2,
+     "offset": 0,
+     "unit": "A",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "17FC007B",
+   "rx": "17FE007B",
+   "cmd": "221620",
+   "every": 5000,
+   "signals": [
+    {
+     "id": "ptc_a",
+     "label": "Ток нагревателя",
+     "byte": 0,
+     "len": 1,
+     "scale": 0.25,
+     "offset": 0,
+     "unit": "A",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "17FC007B",
+   "rx": "17FE007B",
+   "cmd": "22743B",
+   "every": 10000,
+   "signals": [
+    {
+     "id": "pump",
+     "label": "Насос охлаждения",
+     "byte": 0,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "%",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "17FC007B",
+   "rx": "17FE007B",
+   "cmd": "221E32",
+   "every": 10000,
+   "signals": [
+    {
+     "id": "kwh_charged",
+     "label": "Всего заряжено",
+     "byte": 8,
+     "len": 4,
+     "scale": 0.00011650841201896103,
+     "offset": 0,
+     "unit": "kWh",
+     "signed": false,
+     "evidence": "uncertain"
+    },
+    {
+     "id": "kwh_discharged_raw",
+     "label": "Всего отдано (со знаком)",
+     "byte": 12,
+     "len": 4,
+     "scale": 0.00011650841201896103,
+     "offset": 0,
+     "unit": "kWh",
+     "signed": true,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "17FC007B",
+   "rx": "17FE007B",
+   "cmd": "2250CE",
+   "every": 60000,
+   "signals": [
+    {
+     "id": "soh",
+     "label": "SOH, только новые прошивки",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.01,
+     "offset": 0,
+     "unit": "%",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "17FC00B9",
+   "rx": "17FE00B9",
+   "cmd": "22465B",
+   "every": 10000,
+   "signals": [
+    {
+     "id": "dcdc_a",
+     "label": "Ток DC-DC",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.0625,
+     "offset": 0,
+     "unit": "A",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "17FC00B9",
+   "rx": "17FE00B9",
+   "cmd": "22465D",
+   "every": 10000,
+   "signals": [
+    {
+     "id": "dcdc_v",
+     "label": "Напряжение DC-DC",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.001953125,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "17FC0076",
+   "rx": "17FE0076",
+   "cmd": "22295A",
+   "every": 60000,
+   "signals": [
+    {
+     "id": "odometer",
+     "label": "Пробег",
+     "byte": 0,
+     "len": 3,
+     "scale": 1,
+     "offset": 0,
+     "unit": "km",
+     "signed": false,
+     "evidence": "one-source"
+    }
+   ]
+  }
+ ],
+ "sources": [
+  "https://github.com/spot2000/Volkswagen-MEB-EV-CAN-parameters",
+  "https://github.com/nickn17/evDash (CarVWID3)",
+  "https://github.com/dalathegreat/Battery-Emulator (MEB-BATTERY)",
+  "https://github.com/meatpiHQ/wican-fw (vw/ev_meb)",
+  "https://www.explorer-electric-forum.de/forum/thread/259-abrp-livedaten-verbinden/"
+ ]
+}

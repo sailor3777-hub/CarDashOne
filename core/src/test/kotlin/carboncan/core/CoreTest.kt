@@ -161,6 +161,14 @@ class CoreTest {
         val w = Rig(Car.ID4, Car.ID4, false, dbc); w.link.longAddresses = false
         try { w.run(10.0); fail() } catch (e: SessionEnd) { assertEquals(Phase.WEAK, e.phase) }; assertTrue(asked(w).isEmpty())
     }
+    @Test fun `Ford Explorer проходит полный путь по запросам ID4`() {
+        val ford = PollProfile.load(Car.FORD); val r = Rig(Car.FORD, Car.FORD, false, dbc); r.run(25.0)
+        assertEquals(id4.requests.map { Triple(it.tx, it.rx, it.cmd) }, ford.requests.map { Triple(it.tx, it.rx, it.cmd) }); assertEquals(ford.requests.map { it.cmd }.toSet(), asked(r))
+        assertEquals(Phase.LIVE, r.env.status.phase); assertEquals(r.world(Car.FORD).v, r.num("v")!!, 5.0); assertEquals(71.0, r.num("soc")!!, .5); assertEquals(110.0, r.num("reg")!!, 8.0)
+        @Suppress("UNCHECKED_CAST") val s = r.model.state()["stats"] as List<List<Double?>>
+        assertTrue(s.drop(1).flatten().all { it != null }); save("ford-0", r, Car.FORD); save("ford-2", r, Car.FORD)
+        val q = Rig(Car.FORD, Car.FORD, false, dbc); q.tab = 1; q.run(38.0); assertEquals(true, q.model.state()["charging"]); assertTrue(q.model.counters.dc > .4); save("ford-1", q, Car.FORD)
+    }
     @Test fun `Song Plus в шумной шине не принят за Tesla`() {
         for (hybrid in listOf(false, true)) {
             val r = Rig(Car.SONG, Car.SONG, false, dbc); r.link.hybrid = hybrid; r.run(40.0)

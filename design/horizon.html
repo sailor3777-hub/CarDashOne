@@ -5,7 +5,7 @@
 <meta name="claude:search" content="Анимированный макет современного автомобильного монитора. Три листаемые вкладки: спидометр, зарядка, статистика батареи. Мощность и рекуперация показаны светом на линии горизонта под скоростью. Светлая дневная и тёмная ночная тема.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@300..700&display=swap">
 <style>
-#cars{position:fixed;inset:0;z-index:8;display:none;place-content:center;gap:16px;padding:20px;grid-template-columns:repeat(3,minmax(0,300px));background:color-mix(in srgb,var(--sky1) 88%,transparent)}#cars.on{display:grid}
+#cars{position:fixed;inset:0;z-index:8;display:none;place-content:center;gap:16px;padding:20px;grid-template-columns:repeat(4,minmax(0,260px));background:color-mix(in srgb,var(--sky1) 88%,transparent)}#cars.on{display:grid}
 #cars button{min-height:96px;display:grid;place-content:center;gap:2px;font-size:26px;border-radius:28px}#cars span{font-size:16px;font-weight:500;text-transform:none}#cars [aria-pressed=false]{opacity:.62}
 :root{color-scheme:light;--sky0:#F7F9FA;--sky1:#DDE5EA;--gnd0:#FFFFFF;--gnd1:#EEF2F4;--ink:#0E151B;--mut:#52616C;--line:#C3CED5;--pow:#F2541B;--reg:#008F6B;--hot:#C81E1E;--grid:#2457E6;--grid2:#7C9DF2;--pill:#0E151B;--pillt:#FFFFFF;--bead:#fff;--trk:#D3DCE2;--shine:#ffffff}
 body.night{color-scheme:dark;--sky0:#05070A;--sky1:#0D141B;--gnd0:#10171E;--gnd1:#070A0D;--ink:#E9EEF1;--mut:#8C9BA6;--line:#26323B;--pow:#FF7340;--reg:#2FD1A0;--hot:#FF5C5C;--grid:#5E86FF;--grid2:#37509C;--pill:#E9EEF1;--pillt:#0B1015;--bead:#fff;--trk:#222D36;--shine:#d8fff1}
@@ -33,7 +33,7 @@ svg *{transition:fill .5s,stroke .5s,stop-color .5s}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body><main>
 <h1>Carbon CAN. Горизонт</h1>
-<p>Второй скин. Машина выбирается слева внизу: Tesla, Hyundai, VW, BYD или Denza. Листайте пальцем, стрелками или нажимайте названия внизу. На разгоне следите за горизонтом и дорогой под ним. Эффекты можно выключить. Все цифры смоделированы, они не с машины.</p>
+<p>Второй скин. Машина выбирается слева внизу: Tesla, Hyundai, VW, BYD, Denza или Ford. Листайте пальцем, стрелками или нажимайте названия внизу. На разгоне следите за горизонтом и дорогой под ним. Эффекты можно выключить. Все цифры смоделированы, они не с машины.</p>
 <nav id="nav"><button id="car">Машина: Tesla</button><button id="mode">Ночь</button><button id="pause">Пауза</button><button id="fx">Эффекты: вкл</button><button id="big">На весь экран</button><button id="exit">Закрыть</button></nav>
 <div id="list"></div>
 </main><script>{
@@ -78,6 +78,7 @@ song:{n:'BYD',t:'BYD',m:'Song Plus',demo:[90,100,200,150,1950,126,0,110],ticks:[
 const kin=(volt,x)=>{const s=CARS.song,st=s.stats.map(g=>g.map(f=>[...f]));st[2][4][1]=volt;st[3][2][1]='166.0';st[3][3][1]='170.0';return{...s,ticks:[-200,-100,0,50,100,200,300,400],stats:st,...x}};
 CARS.tang=kin('662.2',{m:'Tang 2022',demo:[150,200,400,380,2600,200,0,170],kwh:1.09,kw:s=>s<50?170:170-(s-50)*2.6});
 CARS.n7=kin('556.1',{n:'DENZA',t:'Denza',m:'N7 2024',demo:[150,200,400,390,2440,168,0,150],kwh:.91,kw:s=>s<50?150:150-(s-50)*2.4});
+CARS.ford={...CARS.id4,n:'FORD',t:'Ford',m:'Explorer EV',demo:[110,120,250,250,2391,96,1,135],kw:s=>s<30?135:135-(s-30)*1.6};
 /* выбор машины: общий для обоих скинов */
 const pick=document.createElement('div');pick.id='cars';pick.setAttribute('role','dialog');pick.setAttribute('aria-label','Выбор машины');
 pick.innerHTML=Object.entries(CARS).map(([id,c])=>`<button data-pick="${id}"><b>${c.t}</b><span>${c.m}</span></button>`).join('');

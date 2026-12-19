@@ -129,7 +129,7 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
                 "ah_charged" to 41600.3, "ah_discharged" to 40760.1, "kwh_charged" to 14820.4, "kwh_discharged" to 14510.7, "motor_rpm" to w.v / .0149, "isolation" to 3000.0, "ignition" to if (carOn) 1.0 else 0.0, "cabin_t" to 21.0, "ambient_t" to -3.0,
                 "inverter_t" to w.oil, "motor_t" to w.st, "heater1_t" to if (w.mode == 0) w.tmax + 20 else w.tmin, "heater2_t" to w.tmin, "soh" to 96.0, "det_max_no" to 23.0, "det_min" to 95.2, "det_min_no" to 64.0, "gear" to 8.0,
                 "aux_v" to 14.1, "aux_a" to -2.4, "aux_soc" to 88.0, "odometer" to 71350.0)
-            Car.ID4 -> mapOf("mode" to if (w.charging) 6.0 else if (carOn) 1.0 else 0.0, "soc_bms" to (w.soc + 6.4) * 46 / 51, "coolant_in" to w.st, "coolant_out" to w.oil, "charge_limit_a" to 110_000 / w.u, "discharge_limit_a" to 480.0, "ptc_a" to if (w.mode == 0) 14.0 else 0.0,
+            Car.ID4, Car.FORD -> mapOf("mode" to if (w.charging) 6.0 else if (carOn) 1.0 else 0.0, "soc_bms" to (w.soc + 6.4) * 46 / 51, "coolant_in" to w.st, "coolant_out" to w.oil, "charge_limit_a" to 110_000 / w.u, "discharge_limit_a" to 480.0, "ptc_a" to if (w.mode == 0) 14.0 else 0.0,
                 "pump" to 45.0, "kwh_charged" to 9120.5, "kwh_discharged_raw" to -8870.2, "soh" to 94.0, "dcdc_a" to 22.0, "dcdc_v" to 14.2, "odometer" to 41200.0)
             else -> mapOf("temp_avg" to w.st, "ah_now" to if (bus == Car.SONG) 146.4 else 166.0, "ah_new" to if (bus == Car.SONG) 150.0 else 170.0, "kwh_charged" to 5210.0, "kwh_discharged" to 5040.0, "ah_charged" to 12900.0, "ah_discharged" to 12480.0, "sessions" to 212.0, "full_charges" to 61.0)
         }
@@ -161,6 +161,7 @@ class World(val v: Double, val p: Double, val u: Double, val hi: Double, val lo:
             Car.TESLA to Spec(96, .002, .008, 68.0, 290.0, 1900, true, 3.852, { 3.3 + .0085 * it }, 31, 42, { if (it < 30) 168.0 else 168 - (it - 30) * 2.4 }),
             Car.KONA to Spec(98, .02, .02, 90.0, 160.0, 1760, false, 3.852, { 3.3 + .0085 * it }, 24, 38, { if (it < 40) 75.0 else if (it < 57) 75 - (it - 40) * 1.1 else if (it < 72) 56 - (it - 57) * 1.3 else 36 - (it - 72) * 1.3 }),
             Car.ID4 to Spec(96, 1 / 4096.0, .008, 110.0, 150.0, 2120, false, 3.852, { 3.3 + .0085 * it }, 27, 40, { if (it < 30) 125.0 else 125 - (it - 30) * 1.5 }),
+            Car.FORD to Spec(96, 1 / 4096.0, .008, 110.0, 250.0, 2391, false, 3.852, { 3.3 + .0085 * it }, 27, 40, { if (it < 30) 135.0 else 135 - (it - 30) * 1.6 }),
             Car.SONG to Spec(126, .001, .006, 90.0, 150.0, 1950, false, 3.31, { 3.2 + .002 * it }, 24, 38, { if (it < 50) 110.0 else 110 - (it - 50) * 2.2 }),
             Car.TANG to Spec(200, .001, .006, 150.0, 380.0, 2600, false, 3.31, { 3.2 + .002 * it }, 24, 38, { if (it < 50) 170.0 else 170 - (it - 50) * 2.6 }),
             Car.N7 to Spec(168, .001, .006, 150.0, 390.0, 2440, false, 3.31, { 3.2 + .002 * it }, 24, 38, { if (it < 50) 150.0 else 150 - (it - 50) * 2.4 }),
@@ -174,7 +175,7 @@ class World(val v: Double, val p: Double, val u: Double, val hi: Double, val lo:
             val s = SPEC[car]!!
             fun make(v: Double, p: Double, c: Double, soc: Double, low: Double, top: Double, hot: Pair<Double, Double>, mode: Int): World {
                 val hi = Math.ceil((c + .0032) / s.step - 1e-9) * s.step; val lo = hi - Math.rint(s.spread / s.step) * s.step
-                val (st, oil) = when (car) { Car.ID4 -> (if (mode == 2) low - 9 else low - 1) to top - 1; Car.SONG, Car.TANG, Car.N7 -> (low + top) / 2 to 0.0; else -> hot }
+                val (st, oil) = when (car) { Car.ID4, Car.FORD -> (if (mode == 2) low - 9 else low - 1) to top - 1; Car.SONG, Car.TANG, Car.N7 -> (low + top) / 2 to 0.0; else -> hot }
                 return World(v, p, c * s.cells, hi, lo, soc, low, top, st, oil, charge, mode)
             }
             if (charge) {

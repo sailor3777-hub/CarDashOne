@@ -1,4 +1,4 @@
-"""Профили машин, которые надо опрашивать. Создаёт profiles/vw-id4.json и profiles/byd-*.json."""
+"""Профили машин, которые надо опрашивать. Создаёт profiles/vw-id4.json, ford-explorer-ev.json и byd-*.json."""
 import copy,json,pathlib
 R=pathlib.Path(__file__).resolve().parent.parent/'profiles'
 def S(id,label,at,n=1,k=1,o=0,u='',signed=False,le=False,bit=None,when=None,ev='two-sources'):
@@ -57,17 +57,20 @@ byd=dict(id='byd-song-plus',name='BYD Song Plus (EV и DM-i)',bus='CAN 11 bit, 5
   dict(id='055',every=5000,signals=[S('car_on','Машина: 130 включена, 128 выключена',4,ev='one-source')]),
   dict(id='3D9',every=30000,signals=[S('odometer','Пробег',1,3,.1,u='km',le=True,when=[0,5],ev='one-source')])],
  sources=['https://github.com/openvehicles/Open-Vehicle-Monitoring-System-3 (vehicle_byd_atto3)','https://github.com/dalathegreat/Battery-Emulator (BYD-ATTO-3)','https://github.com/meatpiHQ/wican-fw (byd)'])
-def kin(id,name,note,sure=(),drop=()):
-    """Родственная BYD: запросы те же. sure — номера, для которых машина прямо названа в источнике, остальное под вопросом."""
-    p=copy.deepcopy(byd);p.update(id=id,name=name,note=NOTE+' '+note);p['requests']=[r for r in p['requests'] if r['cmd'] not in drop]
-    for r in p['requests']+p['listen']:
+def kin(id,name,note,sure=(),drop=(),of=None):
+    """Родственная машина (BYD, если не сказано иное): запросы те же. sure — номера, для которых машина прямо названа в источнике, остальное под вопросом."""
+    p=copy.deepcopy(of or byd);p.update(id=id,name=name,note=NOTE+' '+note);p['requests']=[r for r in p['requests'] if r['cmd'] not in drop]
+    for r in p['requests']+p.get('listen',[]):
         for s in r['signals']:s['evidence']='one-source' if r.get('cmd') in sure else 'uncertain'
     return p
 tang=kin('byd-tang','BYD Tang EV 2022','Tang в источниках нет: всё взято от Atto 3, Seal и Dolphin, ни один запрос для Tang не подтверждён.',drop=('221FFD',))
 n7=kin('byd-denza-n7','Denza N7 2024','Denza N7 названа в общем списке WiCAN (заряд, напряжение, ток, ёмкость) с оговоркой «до обновления 10.2024». Остальное от Atto 3.',
  sure=('220005','220008','220009','221FFC','221FFE'),drop=('221FFD',))
+ford=kin('ford-explorer-ev','Ford Explorer EV (платформа MEB)','Блоки те же, что у VW ID.4: Explorer EV назван в списке MEB проекта WiCAN (заряд, режим, напряжение, ток, пробег), владельцы пишут, что профиль ID.4 подходит. Заряд по этой формуле у части владельцев на 1-2 % выше приборов. Остальное от ID.4.',
+ sure=('22028C','227448','221E3B','221E3D','22295A'),of=vw)
+ford['sources']=ford['sources']+['https://www.explorer-electric-forum.de/forum/thread/259-abrp-livedaten-verbinden/']
 if __name__=='__main__':
-    for p in (vw,byd,tang,n7):(R/(p['id']+'.json')).write_text(json.dumps(p,ensure_ascii=False,indent=1),'utf-8',newline='\n')
+    for p in (vw,ford,byd,tang,n7):(R/(p['id']+'.json')).write_text(json.dumps(p,ensure_ascii=False,indent=1),'utf-8',newline='\n')
     k=json.loads((R/'hyundai-kona-64.json').read_text('utf-8'))
     for r in k['requests']:
         g=r.pop('group',None)

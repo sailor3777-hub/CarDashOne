@@ -3,7 +3,7 @@ package carboncan.core
 /** id совпадает с тем, что знают скины. Tesla слушаем, остальные машины опрашиваем по профилю. */
 enum class Car(val id: String, val profile: String?) {
     TESLA("tesla", null), KONA("kona", "hyundai-kona-64.json"), ID4("id4", "vw-id4.json"), SONG("song", "byd-song-plus.json"),
-    TANG("tang", "byd-tang.json"), N7("n7", "byd-denza-n7.json");
+    TANG("tang", "byd-tang.json"), N7("n7", "byd-denza-n7.json"), FORD("ford", "ford-explorer-ev.json");
     /** Song Plus, Tang и Denza N7: одни и те же запросы и голоса шины. */
     val byd get() = this == SONG || this == TANG || this == N7
     companion object { fun of(id: String?) = entries.firstOrNull { it.id == id } ?: TESLA }

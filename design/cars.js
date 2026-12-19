@@ -33,6 +33,7 @@ song:{n:'BYD',t:'BYD',m:'Song Plus',demo:[90,100,200,150,1950,126,0,110],ticks:[
 const kin=(volt,x)=>{const s=CARS.song,st=s.stats.map(g=>g.map(f=>[...f]));st[2][4][1]=volt;st[3][2][1]='166.0';st[3][3][1]='170.0';return{...s,ticks:[-200,-100,0,50,100,200,300,400],stats:st,...x}};
 CARS.tang=kin('662.2',{m:'Tang 2022',demo:[150,200,400,380,2600,200,0,170],kwh:1.09,kw:s=>s<50?170:170-(s-50)*2.6});
 CARS.n7=kin('556.1',{n:'DENZA',t:'Denza',m:'N7 2024',demo:[150,200,400,390,2440,168,0,150],kwh:.91,kw:s=>s<50?150:150-(s-50)*2.4});
+CARS.ford={...CARS.id4,n:'FORD',t:'Ford',m:'Explorer EV',demo:[110,120,250,250,2391,96,1,135],kw:s=>s<30?135:135-(s-30)*1.6};
 /* выбор машины: общий для обоих скинов */
 const pick=document.createElement('div');pick.id='cars';pick.setAttribute('role','dialog');pick.setAttribute('aria-label','Выбор машины');
 pick.innerHTML=Object.entries(CARS).map(([id,c])=>`<button data-pick="${id}"><b>${c.t}</b><span>${c.m}</span></button>`).join('');

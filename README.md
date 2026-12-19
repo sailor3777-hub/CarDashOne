@@ -1,6 +1,6 @@
 # Carbon CAN
 
-Монитор для Android: Tesla Model 3/Y, Hyundai Kona Elektro 64 кВт·ч, VW ID.4, BYD Song Plus, BYD Tang 2022 и Denza N7 2024 (у трёх последних профили пробные). Полное задание — [TZ.md](TZ.md).
+Монитор для Android: Tesla Model 3/Y, Hyundai Kona Elektro 64 кВт·ч, VW ID.4, BYD Song Plus, BYD Tang EV 2022, Denza N7 2024 и Ford Explorer EV (у BYD, Denza и Ford профили пробные). Полное задание — [TZ.md](TZ.md).
 
 ## Установить на телефон
 
@@ -49,7 +49,7 @@ adb pull /sdcard/Android/data/local.carboncan/files/logs logs
 
 ## Ещё не сделано
 
-- Kona: связь и показания на машине есть (19.12.2026), точность чисел ещё не сверена. Tesla, ID.4, Song Plus, Tang и N7 на машинах не проверены.
+- Kona: связь и показания на машине есть (19.12.2026), точность чисел ещё не сверена. Tesla, ID.4, Song Plus, Tang, N7 и Ford на машинах не проверены.
 - Song Plus в открытых источниках нет, профиль собран по родственным BYD. Tang там тоже нет; для N7 подтверждены в источнике только заряд, напряжение, ток и ёмкость.
 - CAC у Tesla: сообщение не найдено, на экране прочерки.
 - Режим сверки, предупреждения, отчёты о поездках, экспорт CSV, вкладки ячеек, привода и графиков.
