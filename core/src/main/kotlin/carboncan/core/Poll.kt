@@ -3,9 +3,12 @@ package carboncan.core
 /** id совпадает с тем, что знают скины. Tesla слушаем, остальные машины опрашиваем по профилю. */
 enum class Car(val id: String, val profile: String?) {
     TESLA("tesla", null), KONA("kona", "hyundai-kona-64.json"), ID4("id4", "vw-id4.json"), SONG("song", "byd-song-plus.json"),
-    TANG("tang", "byd-tang.json"), N7("n7", "byd-denza-n7.json"), FORD("ford", "ford-explorer-ev.json");
+    TANG("tang", "byd-tang.json"), N7("n7", "byd-denza-n7.json"), FORD("ford", "ford-explorer-ev.json"),
+    Z009("z009", "zeekr-009.json"), Z8X("z8x", "zeekr-8x.json"), Z9X("z9x", "zeekr-9x.json");
     /** Song Plus, Tang и Denza N7: одни и те же запросы и голоса шины. */
     val byd get() = this == SONG || this == TANG || this == N7
+    /** Батарея Geely SEA: адрес и номера как у Zeekr 001. */
+    val zeekr get() = this == Z009 || this == Z8X || this == Z9X
     companion object { fun of(id: String?) = entries.firstOrNull { it.id == id } ?: TESLA }
 }
 
@@ -31,7 +34,7 @@ class PollSignal(
 }
 
 class PollRequest(val tx: String, val rx: String, val cmd: String, val every: Long, val signals: List<PollSignal>) {
-    /** 29-битный адрес, как у VW. */
+    /** 29-битный адрес, как у VW и Zeekr. */
     val wide get() = tx.length == 8
     /** Данные после эха сервиса и номера; null — ответ не на этот запрос. */
     fun payload(answer: ByteArray): ByteArray? {
@@ -48,13 +51,15 @@ class Heard(val id: String, val every: Long, val signals: List<PollSignal>)
 
 class PollProfile(val requests: List<PollRequest>, val heard: List<Heard> = emptyList(), val broadcast: Boolean = false, val alive: List<Pair<String, Double>> = emptyList()) {
     val wide = requests.any { it.wide }
+    /** Старший байт длинного адреса, его адаптеру задают отдельно: 17 у VW, 1D у Zeekr. */
+    val priority = requests.firstOrNull { it.wide }?.tx?.take(2)
     init {
         // Файл профиля не может расширить права: только чтение 21/22 и только диагностические адреса.
         for (r in requests) {
             require(Regex("22[0-9A-F]{4}|21[0-9A-F]{2}").matches(r.cmd)) { "запрещённый запрос ${r.cmd}" }
-            require(Regex("7[0-9A-F]{2}").matches(r.tx) && Regex("7[0-9A-F]{2}").matches(r.rx) || Regex("17FC00[0-9A-F]{2}").matches(r.tx) && Regex("17FE00[0-9A-F]{2}").matches(r.rx)) { "недопустимый адрес ${r.tx}" }
+            require(Regex("7[0-9A-F]{2}").matches(r.tx) && Regex("7[0-9A-F]{2}").matches(r.rx) || Regex("17FC00[0-9A-F]{2}").matches(r.tx) && Regex("17FE00[0-9A-F]{2}").matches(r.rx) || r.tx == "1DD01635" && r.rx == "1EC6AE80") { "недопустимый адрес ${r.tx}" }
         }
-        require(requests.all { it.wide == wide }) { "в профиле смешаны длинные и короткие адреса" }
+        require(requests.all { it.wide == wide && (!wide || it.tx.take(2) == priority) }) { "в профиле смешаны разные виды адресов" }
         require(heard.all { Regex("[0-7][0-9A-F]{2}").matches(it.id) }) { "недопустимый адрес прослушивания" }
     }
 

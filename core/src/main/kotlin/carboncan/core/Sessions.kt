@@ -19,7 +19,10 @@ class Status {
     @Volatile var fastFilters = false
     private val lines = ArrayDeque<String>()
     fun journal(s: String) = synchronized(lines) { lines += s; while (lines.size > 120) lines.removeFirst() }
-    fun journal(): List<String> = synchronized(lines) { lines.toList() }
+    /** Первые кадры спорных сообщений: по ним видно, какой вид у этой прошивки. */
+    private val samples = LinkedHashMap<String, String>()
+    fun sample(key: String, text: String) = synchronized(lines) { if (samples.size < 24) samples.putIfAbsent(key, text) }
+    fun journal(): List<String> = synchronized(lines) { lines + samples.values }
 }
 
 class Env(val clock: Clock, val store: Store, val status: Status, val onFrame: (CanFrame) -> Unit = {}) {
@@ -57,6 +60,7 @@ abstract class Session(protected val link: Link, protected val env: Env, guard: 
 /** Tesla: только слушаем. */
 class TeslaSession(link: Link, env: Env, private val dbc: Dbc) : Session(link, env, CommandGuard(null)) {
     private var lastFrame = 0L
+    private val decoder = TeslaDecoder(dbc)
     private var counter = -1; private var lost = 0; private var got = 0
 
     override fun run(stop: () -> Boolean) {
@@ -73,7 +77,7 @@ class TeslaSession(link: Link, env: Env, private val dbc: Dbc) : Session(link, e
         while (!stop()) {
             val tab = env.tab
             if (!elm.ok("STFCP")) return false
-            for (id in idsFor(tab)) { val h = "%03X,7FF".format(id); if (!elm.ok("STFAP$h") && !elm.ok("STFPA$h")) return false }
+            for ((i, id) in idsFor(tab).withIndex()) { val h = "%03X,7FF".format(id); if (!elm.ok("STFAP$h") && !elm.ok("STFPA$h")) { if (i < 4) return false; break } }   // у адаптера кончились фильтры: главное уже есть
             env.status.fastFilters = true
             counter = -1
             elm.send("STM")
@@ -87,15 +91,22 @@ class TeslaSession(link: Link, env: Env, private val dbc: Dbc) : Session(link, e
         env.status.fastFilters = false
         var turn = 0
         while (!stop()) {
-            val ids = idsFor(env.tab)
-            val rest = ids.drop(FAST)
+            val tab = env.tab
+            val ids = idsFor(tab)
+            // Страница с CAC бывает раз в полминуты, по одному адресу её не поймать: на «Статистике» слушаем редкие сообщения вместе.
+            val group = tab == 2 && elm.ok("ATCF312") && elm.ok("ATCM71B")
+            if (group) { elm.send("ATMA"); if (listen(2500, false) { stop() || env.tab != tab }) elm.stopMonitor() }
+            val rest = ids.drop(FAST).filter { if (tab == 2) !group || it and 0x71B != 0x312 else it != 0x3B2 && it != 0x3B6 }
             for (id in ids.take(FAST) + rest[turn++ % rest.size]) {
                 if (stop()) return
                 if (!elm.ok("ATCRA%03X".format(id))) continue
                 elm.send("ATMA")
                 // Медленные сообщения чередуют содержимое, поэтому слушаем их дольше одного кадра.
                 val quick = id in ids.take(FAST); val began = clock.now()
-                if (listen(if (quick) 120 else 600, quick) { stop() || !quick && lastFrame > began && clock.now() - began > 250 }) elm.stopMonitor()
+                // Без ёмкости и буфера не посчитать заряд: в первый раз ждём обе страницы.
+                val need = id == 0x352 && (env.store["BMS_nominalFullPackEnergy"] == null || env.store["BMS_energyBuffer"] == null)
+                val done = { if (need) env.store["BMS_nominalFullPackEnergy"] != null && env.store["BMS_energyBuffer"] != null else !quick && lastFrame > began && clock.now() - began > 250 }
+                if (listen(if (quick) 120 else if (need) 2500 else 600, quick) { stop() || done() }) elm.stopMonitor()
             }
         }
     }
@@ -118,8 +129,9 @@ class TeslaSession(link: Link, env: Env, private val dbc: Dbc) : Session(link, e
 
     private fun take(f: CanFrame, countLoss: Boolean) {
         seen(f)
-        val v = dbc.decode(f)
-        for ((k, x) in v) env.store.put(k, x)
+        val v = decoder.decode(f); val ttl = TeslaDecoder.ttl(f.id)
+        if (f.id in ODD && f.data.isNotEmpty()) env.status.sample("${f.id}/${if (f.id == 0x212 || f.id == 0x2B4) 0 else f.data[0].toInt() and 63}", "%03X#".format(f.id) + f.data.joinToString("") { "%02X".format(it) })
+        for ((k, x) in v) env.store.put(k, x, ttl)
         if (countLoss && f.id == 0x257) {
             val c = v["DI_speedCounter"]?.toInt() ?: return
             if (counter >= 0) { lost += (c - counter - 1) and 15; got++ }
@@ -130,10 +142,12 @@ class TeslaSession(link: Link, env: Env, private val dbc: Dbc) : Session(link, e
 
     companion object {
         private const val FAST = 2
-        private val COMMON = listOf(0x132, 0x257, 0x292, 0x332)
+        private val ODD = setOf(0x352, 0x3B2, 0x3B6, 0x212, 0x2B4, 0x392)
+        // Ёмкость нужна для заряда на всех вкладках, а пробег и CAC так редки, что ждать их начинаем сразу.
+        private val COMMON = listOf(0x132, 0x257, 0x292, 0x332, 0x352, 0x3B2, 0x3B6)
         fun idsFor(tab: Int) = COMMON + when (tab) {
             1 -> listOf(0x264, 0x214, 0x315, 0x395, 0x2E1, 0x201)
-            2 -> listOf(0x352, 0x3D2, 0x3F2, 0x3B6)
+            2 -> listOf(0x3D2, 0x3F2, 0x212, 0x2B4, 0x2E1, 0x392)
             else -> listOf(0x252, 0x266, 0x315, 0x395)
         }
     }
@@ -150,7 +164,7 @@ class PollSession(link: Link, env: Env, private val profile: PollProfile, privat
         reset()
         elm.command("ATCSM1")
         if (teslaOnBus(stop)) throw SessionEnd(Phase.WRONG_CAR)
-        if (profile.wide && !(elm.ok("ATSP7") && elm.ok("ATCP17"))) throw SessionEnd(Phase.WEAK)
+        if (profile.wide && !(elm.ok("ATSP7") && elm.ok("ATCP${profile.priority}"))) throw SessionEnd(Phase.WEAK)
         for (c in listOf("ATCAF1", "ATCFC1", "ATAT1", "ATST64")) elm.command(c)
         val fast = slots.filter { it.r.every == 0L }; val rest = slots - fast.toSet()
         var alive = clock.now()           // когда машина последний раз была включена или заряжалась

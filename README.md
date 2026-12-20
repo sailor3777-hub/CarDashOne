@@ -1,6 +1,6 @@
 # Carbon CAN
 
-Монитор для Android: Tesla Model 3/Y, Hyundai Kona Elektro 64 кВт·ч, VW ID.4, BYD Song Plus, BYD Tang EV 2022, Denza N7 2024 и Ford Explorer EV (у BYD, Denza и Ford профили пробные). Полное задание — [TZ.md](TZ.md).
+Монитор для Android: Tesla Model 3/Y, Hyundai Kona Elektro 64 кВт·ч, VW ID.4, BYD Song Plus, BYD Tang EV 2022, Denza N7 2024, Ford Explorer EV, Zeekr 009, 8X и 9X (у BYD, Denza, Ford и Zeekr профили пробные). Полное задание — [TZ.md](TZ.md).
 
 ## Установить на телефон
 
@@ -53,8 +53,9 @@ adb pull /sdcard/Android/data/local.carboncan/files/logs logs
 
 ## Ещё не сделано
 
-- Kona: связь и показания на машине есть (19.12.2026), точность чисел ещё не сверена. Tesla, ID.4, Song Plus, Tang, N7 и Ford на машинах не проверены.
+- Kona: связь и показания на машине есть (19.12.2026), точность чисел ещё не сверена. Tesla, ID.4, Song Plus, Tang, N7, Ford и Zeekr на машинах не проверены.
+- Zeekr: сами 009, 8X и 9X в открытых источниках не названы, запросы взяты от Zeekr 001 и батареи Geely SEA. Скорости и пробега нет.
 - Song Plus в открытых источниках нет, профиль собран по родственным BYD. Tang там тоже нет; для N7 подтверждены в источнике только заряд, напряжение, ток и ёмкость.
-- CAC у Tesla: сообщение не найдено, на экране прочерки.
+- Tesla: CAC (0x3B2), новый вид 0x352, 0x212 и 0x2B4 взяты из Battery-Emulator и разобраны в [Tesla.kt](core/src/main/kotlin/carboncan/core/Tesla.kt). На машине не сверены. Первые кадры этих сообщений пишутся в конец журнала связи.
 - Режим сверки, предупреждения, отчёты о поездках, экспорт CSV, вкладки ячеек, привода и графиков.
 - Шрифты макетов не вложены, используются похожие системные. Положить `SofiaSansCondensed.ttf` и `Geologica.ttf` в `app/src/main/assets/fonts`.

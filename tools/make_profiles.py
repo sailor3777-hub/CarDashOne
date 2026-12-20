@@ -1,4 +1,4 @@
-"""Профили машин, которые надо опрашивать. Создаёт profiles/vw-id4.json, ford-explorer-ev.json и byd-*.json."""
+"""Профили машин, которые надо опрашивать. Создаёт profiles/vw-id4.json, ford-explorer-ev.json, byd-*.json и zeekr-*.json."""
 import copy,json,pathlib
 R=pathlib.Path(__file__).resolve().parent.parent/'profiles'
 def S(id,label,at,n=1,k=1,o=0,u='',signed=False,le=False,bit=None,when=None,ev='two-sources'):
@@ -69,8 +69,26 @@ n7=kin('byd-denza-n7','Denza N7 2024','Denza N7 названа в общем с�
 ford=kin('ford-explorer-ev','Ford Explorer EV (платформа MEB)','Блоки те же, что у VW ID.4: Explorer EV назван в списке MEB проекта WiCAN (заряд, режим, напряжение, ток, пробег), владельцы пишут, что профиль ID.4 подходит. Заряд по этой формуле у части владельцев на 1-2 % выше приборов. Остальное от ID.4.',
  sure=('22028C','227448','221E3B','221E3D','22295A'),of=vw)
 ford['sources']=ford['sources']+['https://www.explorer-electric-forum.de/forum/thread/259-abrp-livedaten-verbinden/']
+Q=lambda cmd,every,*s:dict(tx='1DD01635',rx='1EC6AE80',cmd=cmd,every=every,signals=list(s))
+X=lambda *a,**k:S(*a,ev='uncertain',**k)
+def zeekr(id,name,note):
+    return dict(id=id,name=name,bus='CAN 29 bit, 500 kbit/s',note=NOTE+' Адрес и заряд от Zeekr 001 (WiCAN), остальные номера от батареи Geely SEA: Volvo EX30 и Zeekr 100 кВт·ч (Battery-Emulator). Скорости, пробега и признака зарядки в источниках нет. '+note,alive=[['contactor_open',0]],requests=[
+     Q('224801',0,X('soc','SOC на экране (пересчёт из BMS)',0,2,1/470,-150/47,'%'),X('soc_bms','SOC BMS',0,2,1/500,u='%')),
+     Q('224803',0,X('pack_voltage_raw','Напряжение пака без множителя: 0.01 В у батарей на 400 В, у 900 В не известно',0,2)),
+     Q('224802',0,X('pack_current','Ток батареи, в источнике под вопросом, знак уточняется сам',0,2,.1,-1638,'A')),
+     Q('224907',2000,X('cell_vmax','Ячейка макс',1,2,.001,u='V')),
+     Q('224908',2000,X('cell_vmin','Ячейка мин',1,2,.001,u='V')),
+     Q('22491A',2000,X('contactor_open','Плюсовой контактор: 0 замкнут, 1 разомкнут',0,bit=5)),
+     Q('224945',5000,X('cell_tmax','Температура ячеек макс',1,2,.01,-50,'C')),
+     Q('2249A1',5000,X('cell_tmin','Температура ячеек мин',1,2,.01,-50,'C')),
+     Q('22491B',5000,X('temp_avg','Температура средняя',0,2,.01,-50,'C')),
+     Q('22EE02',10000,X('aux_v','Питание блока батареи, сеть 12 В',0,2,.001,u='V')),
+     Q('22489A',60000,X('soh','SOH',0,2,.01,u='%'))],
+     sources=['https://github.com/meatpiHQ/wican-fw (vehicle_profiles/zeekr/zeekr-001.json)','https://github.com/dalathegreat/Battery-Emulator (GEELY-SEA-BATTERY)'])
+zeekrs=(zeekr('zeekr-009','Zeekr 009','Платформа SEA, как у Zeekr 001, но сама 009 в источниках не названа.'),
+ *(zeekr(f'zeekr-{m}x',f'Zeekr {m}X','Гибрид на платформе SEA-S, 900 В. Данных о ней нет, может не ответить ни один запрос.') for m in(8,9)))
 if __name__=='__main__':
-    for p in (vw,ford,byd,tang,n7):(R/(p['id']+'.json')).write_text(json.dumps(p,ensure_ascii=False,indent=1),'utf-8',newline='\n')
+    for p in (vw,ford,byd,tang,n7,*zeekrs):(R/(p['id']+'.json')).write_text(json.dumps(p,ensure_ascii=False,indent=1),'utf-8',newline='\n')
     k=json.loads((R/'hyundai-kona-64.json').read_text('utf-8'))
     for r in k['requests']:
         g=r.pop('group',None)

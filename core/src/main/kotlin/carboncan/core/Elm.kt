@@ -25,7 +25,7 @@ class CommandGuard(private val profile: PollProfile?) {
         for (id in TESLA_PROBE) add("ATCRA%03X".format(id))                    // только приём: проверка, не Tesla ли это
         for (h in profile.heard) add("ATCRA${h.id}")
         for (r in profile.requests) add("ATCRA${r.rx}")
-        if (wide) { addAll(listOf("ATSP7", "ATCP17", "ATFCSD300000", "ATFCSM1")); for (r in profile.requests) add("ATFCSH${r.tx}") }
+        if (wide) { addAll(listOf("ATSP7", "ATCP${profile.priority}", "ATFCSD300000", "ATFCSM1")); for (r in profile.requests) add("ATFCSH${r.tx}") }
     }
 
     fun check(cmd: String) {
@@ -42,7 +42,7 @@ class CommandGuard(private val profile: PollProfile?) {
     companion object {
         val TESLA_PROBE = listOf(0x132, 0x257, 0x292)
         private val COMMON = setOf("ATZ", "ATE0", "ATL0", "ATS0", "ATH1", "ATI", "AT@1", "STI", "STDI", "ATRV", "ATSP6", "ATCAF0", "ATCSM1", "ATAL")
-        private val TESLA = Regex("ATMA|STM|STCMM0|STFCP|(STFAP|STFPA)[0-7][0-9A-F]{2},7FF|ATCRA[0-7][0-9A-F]{2}")
+        private val TESLA = Regex("ATMA|STM|STCMM0|STFCP|(STFAP|STFPA)[0-7][0-9A-F]{2},7FF|ATCRA[0-7][0-9A-F]{2}|ATC[FM][0-7][0-9A-F]{2}")
     }
 }
 

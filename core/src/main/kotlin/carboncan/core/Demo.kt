@@ -9,12 +9,14 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
     var longAddresses = true
     var hybrid = false
     var flipped = false
+    var paged = true                          // вид 0x352 у новых прошивок Tesla
     val sent = ArrayList<String>()
     var silentKnown = true
     var carOn = true
     var mangle: (String, List<String>) -> List<String> = { _, l -> l }
     private val out = ArrayDeque<Byte>()
     private val input = StringBuilder()
+    private var group: Pair<Int, Int>? = null
     private val filters = HashSet<Int>(); private var single: Int? = null
     private var monitor = false; private var lastGen = 0L
     private var header = ""; private var rx = ""; private var wide = false; private var priority = ""
@@ -38,7 +40,7 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
 
     private fun handle(c: String) {
         when {
-            c == "ATZ" -> { filters.clear(); single = null; wide = false; priority = ""; say("\r\r"); reply("ELM327 v1.5") }
+            c == "ATZ" -> { filters.clear(); group = null; single = null; wide = false; priority = ""; say("\r\r"); reply("ELM327 v1.5") }
             c == "ATI" -> reply("ELM327 v1.5")
             c == "ATRV" -> reply(if (carOn) "14.1V" else "12.5V")
             c == "ATCSM1" || c == "STCMM0" -> if (silentKnown && (stn || c[0] == 'A')) reply("OK") else reply("?")
@@ -48,7 +50,9 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
             c.startsWith("STFAP") -> { filters += c.substring(5, 8).toInt(16); reply("OK") }
             c == "ATSP7" || c.startsWith("ATCP") || c.startsWith("ATFC") && c != "ATCFC1" -> if (!longAddresses) reply("?") else { if (c == "ATSP7") wide = true; if (c.startsWith("ATCP")) priority = c.drop(4); reply("OK") }
             c == "ATSP6" -> { wide = false; reply("OK") }
-            c.startsWith("ATCRA") -> { rx = c.drop(5); single = if (rx.length == 3) rx.toInt(16) else -1; reply("OK") }
+            c.startsWith("ATCF") && c.length == 7 -> { group = c.drop(4).toInt(16) to (group?.second ?: 0x7FF); single = null; reply("OK") }
+            c.startsWith("ATCM") && c.length == 7 -> { group = (group?.first ?: 0) to c.drop(4).toInt(16); reply("OK") }
+            c.startsWith("ATCRA") -> { group = null;  rx = c.drop(5); single = if (rx.length == 3) rx.toInt(16) else -1; reply("OK") }
             c.startsWith("ATSH") -> { header = c.drop(4); reply("OK") }
             c == "STM" || c == "ATMA" -> { monitor = true; lastGen = clock.now(); due.clear() }
             c.startsWith("AT") -> reply("OK")
@@ -60,7 +64,7 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
     override fun read(buf: ByteArray, timeoutMs: Long): Int {
         val voice = when { !monitor || !carOn || wide -> null; bus == Car.TESLA -> PERIOD; bus?.byd == true -> NOISE; else -> null }
         if (out.isEmpty() && voice != null) {
-            val ids = voice.keys.filter { single == it || it in filters || single == null && filters.isEmpty() }
+            val ids = voice.keys.filter { id -> group?.let { (f, m) -> id and m == f and m } ?: false } + voice.keys.filter { group == null && (single == it || it in filters || single == null && filters.isEmpty()) }
             if (ids.isNotEmpty()) {
                 val now = clock.now()
                 val next = ids.minOf { due.getOrPut(it) { now + it % 7 } }
@@ -76,6 +80,8 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
     }
     private fun hex(d: ByteArray) = d.joinToString("") { "%02X".format(it) }
 
+    /** Кадр по битам: страница, её ширина, поля «начало — число». */
+    private fun raw(page: Int, width: Int, vararg v: Pair<Int, Double>) = ByteArray(8).also { d -> putBits(d, 0, width, page); for ((s, x) in v) putBits(d, s, minOf(16, 64 - s), Math.round(x).toInt()) }
     private val speedCounter = intArrayOf(0)
     private fun frames(id: Int): List<ByteArray> {
         val w = World.at(Car.TESLA, (clock.now() - t0) / 1000.0, tab() == 1); n++
@@ -83,7 +89,7 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
         return when (id) {
             0x132 -> listOf(m("BattVoltage132" to w.u, "SmoothBattCurrent132" to w.p * 1000 / w.u))
             0x257 -> listOf(m("DI_vehicleSpeed" to w.v, "DI_speedCounter" to (speedCounter[0]++ and 15).toDouble()))
-            0x292 -> listOf(m("SOCUI292" to w.soc, "SOCave292" to w.soc, "BattBeginningOfLifeEnergy292" to 75.0))
+            0x292 -> listOf(m("SOCUI292" to w.soc + 1.6, "SOCave292" to w.soc + 1.9, "SOCmin292" to w.soc + 1.3, "SOCmax292" to w.soc + 2.1, "BattBeginningOfLifeEnergy292" to 75.0))
             0x332 -> listOf(m("BattBrickMultiplexer332" to 0.0, "BattBrickTempMax332" to w.tmax, "BattBrickTempMin332" to w.tmin),
                 m("BattBrickMultiplexer332" to 1.0, "BattBrickVoltageMax332" to w.hi, "BattBrickVoltageMin332" to w.lo, "BattBrickVoltageMaxNum332" to 73.0, "BattBrickVoltageMinNum332" to 38.0))
             0x252 -> listOf(m("BMS_maxRegenPower" to 68.0, "BMS_maxDischargePower" to 290.0))
@@ -92,11 +98,19 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
             0x395 -> listOf(m("DIR_oilPumpFluidT" to w.oil))
             0x264 -> listOf(m("ChargeLinePower264" to 0.0))
             0x214 -> listOf(m("FC_dcVoltage" to if (w.charging) w.u else 0.0, "FC_dcCurrent" to if (w.charging) -w.p / .93 * 1000 / w.u else 0.0))
-            0x2E1 -> listOf(m("VCFRONT_statusIndex" to 0.0, "VCFRONT_isActiveHeatingBattery" to if (w.mode == 0) 1.0 else 0.0))
+            0x2E1 -> listOf(m("VCFRONT_statusIndex" to 1.0, "VCFRONT_sleepCurrent" to -203.0), m("VCFRONT_statusIndex" to 0.0, "VCFRONT_isActiveHeatingBattery" to if (w.mode == 0) 1.0 else 0.0))
             0x201 -> listOf(m("VCFRONT_loggingAndVitals10HzInde" to 4.0, "VCFRONT_hpBatteryLoadType" to if (w.mode == 2) 2.0 else if (w.mode == 0) 1.0 else 0.0))
-            0x352 -> listOf(m("BMS_nominalFullPackEnergy" to 71.4, "BMS_nominalEnergyRemaining" to 51.6, "BMS_expectedEnergyRemaining" to 50.4, "BMS_energyBuffer" to 3.2))
+            0x352 -> {
+                val left = 3.2 + w.soc * .682; val soon = left - .27
+                if (!paged) listOf(m("BMS_nominalFullPackEnergy" to 71.4, "BMS_nominalEnergyRemaining" to left, "BMS_expectedEnergyRemaining" to soon, "BMS_idealEnergyRemaining" to left, "BMS_energyBuffer" to 3.2))
+                else listOf(raw(0, 2, 16 to 71.4 / .02, 32 to left / .02, 48 to left / .02), raw(1, 2, 16 to 3.2 / .01, 32 to soon / .02, 48 to 5.0 / .02), byteArrayOf(2, 0x26, 2, 0x20, 2, 0x80.toByte(), 0, 0))
+            }
+            0x3B2 -> listOf(raw(0, 7, 8 to 2046.0, 24 to 2034.0, 37 to 56.0, 44 to 2058.0, 57 to 11.0), raw(5, 7, 8 to 777.0))
+            0x212 -> listOf(raw(0, 1, 38 to 145 / .125, 56 to (w.tmin + 40) * 2))
+            0x2B4 -> listOf(raw(0, 1, 0 to 1360.0, 16 to w.u * 10, 32 to 185.0).copyOf(6))
+            0x392 -> listOf(raw(0, 8), raw(1, 8, 8 to 3.0, 16 to 150.0, 40 to 750.0))
             0x3D2 -> listOf(m("TotalChargeKWh3D2" to 16406.3, "TotalDischargeKWh3D2" to 16120.6))
-            0x3F2 -> listOf("BMS_acChargerKwhTotal" to 8410.7, "BMS_dcChargerKwhTotal" to 3120.4, "BMS_kwhRegenChargeTotal" to 4875.2).mapIndexed { i, p -> m("BMS_kwhCounter_Id" to i.toDouble(), p) }
+            0x3F2 -> listOf("BMS_acChargerKwhTotal" to 8410.7, "BMS_dcChargerKwhTotal" to 3120.4, "BMS_kwhRegenChargeTotal" to 4875.2, "BMS_kwhDriveDischargeTotal" to 12480.5).mapIndexed { i, p -> m("BMS_kwhCounter_Id" to i.toDouble(), p) }
             0x3B6 -> listOf(m("Odometer3B6" to 84210.0))
             else -> emptyList()
         }
@@ -131,6 +145,7 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
                 "aux_v" to 14.1, "aux_a" to -2.4, "aux_soc" to 88.0, "odometer" to 71350.0)
             Car.ID4, Car.FORD -> mapOf("mode" to if (w.charging) 6.0 else if (carOn) 1.0 else 0.0, "soc_bms" to (w.soc + 6.4) * 46 / 51, "coolant_in" to w.st, "coolant_out" to w.oil, "charge_limit_a" to 110_000 / w.u, "discharge_limit_a" to 480.0, "ptc_a" to if (w.mode == 0) 14.0 else 0.0,
                 "pump" to 45.0, "kwh_charged" to 9120.5, "kwh_discharged_raw" to -8870.2, "soh" to 94.0, "dcdc_a" to 22.0, "dcdc_v" to 14.2, "odometer" to 41200.0)
+            Car.Z009, Car.Z8X, Car.Z9X -> mapOf("pack_voltage_raw" to if (w.u > 650) w.u * 10 else w.u * 100, "soc_bms" to (w.soc * 470 + 1500) / 500, "temp_avg" to w.st, "soh" to 94.0, "aux_v" to if (carOn) 14.1 else 12.5, "contactor_open" to if (carOn) 0.0 else 1.0)
             else -> mapOf("temp_avg" to w.st, "ah_now" to if (bus == Car.SONG) 146.4 else 166.0, "ah_new" to if (bus == Car.SONG) 150.0 else 170.0, "kwh_charged" to 5210.0, "kwh_discharged" to 5040.0, "ah_charged" to 12900.0, "ah_discharged" to 12480.0, "sessions" to 212.0, "full_charges" to 61.0)
         }
         for (s in r.signals) s.store(p, own[s.id] ?: common[s.id] ?: if (s.id.startsWith("cell")) (w.hi + w.lo) / 2 else 0.0)
@@ -147,7 +162,7 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
 
     private companion object {
         val NOISE = linkedMapOf(0x151 to 20L, 0x323 to 100L, 0x055 to 100L, 0x3D9 to 100L, 0x132 to 20L, 0x257 to 20L, 0x292 to 50L, 0x266 to 20L, 0x352 to 100L)
-        val PERIOD = linkedMapOf(0x132 to 20L, 0x257 to 20L, 0x292 to 100L, 0x332 to 100L, 0x252 to 100L, 0x266 to 20L, 0x315 to 100L, 0x395 to 100L, 0x264 to 100L, 0x214 to 100L, 0x2E1 to 100L, 0x201 to 100L, 0x352 to 100L, 0x3D2 to 500L, 0x3F2 to 500L, 0x3B6 to 1000L)
+        val PERIOD = linkedMapOf(0x132 to 20L, 0x257 to 20L, 0x292 to 100L, 0x332 to 100L, 0x252 to 100L, 0x266 to 20L, 0x315 to 100L, 0x395 to 100L, 0x264 to 100L, 0x214 to 100L, 0x2E1 to 100L, 0x201 to 100L, 0x352 to 100L, 0x3D2 to 500L, 0x3F2 to 500L, 0x3B6 to 30_000L, 0x3B2 to 30_000L, 0x212 to 100L, 0x2B4 to 100L, 0x392 to 1000L)
     }
 }
 
@@ -165,6 +180,9 @@ class World(val v: Double, val p: Double, val u: Double, val hi: Double, val lo:
             Car.SONG to Spec(126, .001, .006, 90.0, 150.0, 1950, false, 3.31, { 3.2 + .002 * it }, 24, 38, { if (it < 50) 110.0 else 110 - (it - 50) * 2.2 }),
             Car.TANG to Spec(200, .001, .006, 150.0, 380.0, 2600, false, 3.31, { 3.2 + .002 * it }, 24, 38, { if (it < 50) 170.0 else 170 - (it - 50) * 2.6 }),
             Car.N7 to Spec(168, .001, .006, 150.0, 390.0, 2440, false, 3.31, { 3.2 + .002 * it }, 24, 38, { if (it < 50) 150.0 else 150 - (it - 50) * 2.4 }),
+            Car.Z009 to Spec(110, .001, .006, 150.0, 400.0, 2830, false, 3.852, { 3.3 + .0085 * it }, 27, 40, { if (it < 50) 200.0 else 200 - (it - 50) * 3 }),
+            Car.Z8X to Spec(220, .001, .006, 200.0, 600.0, 2740, false, 3.852, { 3.3 + .0085 * it }, 27, 40, { if (it < 50) 400.0 else 400 - (it - 50) * 5.5 }),
+            Car.Z9X to Spec(220, .001, .006, 200.0, 600.0, 3000, false, 3.852, { 3.3 + .0085 * it }, 27, 40, { if (it < 50) 400.0 else 400 - (it - 50) * 5.5 }),
         )
         private fun speed(k: DoubleArray, t0: Double): Double {
             val t = ((t0 % 45) + 45) % 45
@@ -175,7 +193,7 @@ class World(val v: Double, val p: Double, val u: Double, val hi: Double, val lo:
             val s = SPEC[car]!!
             fun make(v: Double, p: Double, c: Double, soc: Double, low: Double, top: Double, hot: Pair<Double, Double>, mode: Int): World {
                 val hi = Math.ceil((c + .0032) / s.step - 1e-9) * s.step; val lo = hi - Math.rint(s.spread / s.step) * s.step
-                val (st, oil) = when (car) { Car.ID4, Car.FORD -> (if (mode == 2) low - 9 else low - 1) to top - 1; Car.SONG, Car.TANG, Car.N7 -> (low + top) / 2 to 0.0; else -> hot }
+                val (st, oil) = when (car) { Car.ID4, Car.FORD -> (if (mode == 2) low - 9 else low - 1) to top - 1; Car.SONG, Car.TANG, Car.N7, Car.Z009, Car.Z8X, Car.Z9X -> (low + top) / 2 to 0.0; else -> hot }
                 return World(v, p, c * s.cells, hi, lo, soc, low, top, st, oil, charge, mode)
             }
             if (charge) {

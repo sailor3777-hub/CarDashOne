@@ -1,7 +1,7 @@
 package carboncan.core
 
 /** Накопленные счётчики: у каждой машины свои, сохраняются между запусками. */
-class Counters(var dc: Double = 0.0, var ac: Double = 0.0, var regen: Double = 0.0, var since: String = "", var rpmFactor: Double = 0.0, var sign: Int = 0)
+class Counters(var dc: Double = 0.0, var ac: Double = 0.0, var regen: Double = 0.0, var since: String = "", var rpmFactor: Double = 0.0, var sign: Int = 0, var odo: Double = 0.0)
 
 /** Превращает сигналы в то, что рисуют скины. Скины о машине и расчётах ничего не знают. */
 class Model(val car: Car, private val env: Env, val counters: Counters) {
@@ -11,19 +11,38 @@ class Model(val car: Car, private val env: Env, val counters: Counters) {
     private var charging = false
     private var ein = 0.0; private var ebat = 0.0
     private var rpmSamples = 0
-    private var lastU = 0.0; private var lastI = 0.0
+    private var lastU = 0.0; private var lastI = 0.0; private var lastAt = 0L
+    private var socFrom = 0L
+    private var inFrom = 0L; private var inLast = 0L; private var held = 0.0
 
     val speed: Double? get() = if (tesla) s["DI_vehicleSpeed"]?.let { maxOf(0.0, it) }
         else (s["motor_rpm"]?.takeIf { counters.rpmFactor > 0 }?.let { Math.abs(it) * counters.rpmFactor } ?: s["speed"])
     /** Расход — плюс, заряд и рекуперация — минус. */
     val power: Double? get() = raw()?.let { if (counters.sign < 0) -it else it }
-    private fun raw() = if (tesla) both("BattVoltage132", "SmoothBattCurrent132") { u, i -> u * i / 1000 } else both("pack_voltage", "pack_current") { u, i -> u * i / 1000 }
+    private fun raw() = if (tesla) both("BattVoltage132", "SmoothBattCurrent132") { u, i -> u * i / 1000 } else volts()?.let { u -> s["pack_current"]?.let { u * it / 1000 } }
+    /** У Zeekr источник знает только батареи на 400 В, сотые доли. На 900 В такое число не поместится, значит там десятые. Остальному не верим. */
+    private fun volts() = if (!car.zeekr) s["pack_voltage"] else s["pack_voltage_raw"]?.let { r -> (r / 100).takeIf { it in 250.0..650.0 } ?: (r / 10).takeIf { it in 550.0..1000.0 } }
+    /** Признака зарядки у Zeekr не знаем: считаем ею минуту тока в батарею без перерыва. */
+    private fun longInflow(p: Double?, now: Long): Boolean {
+        if (p != null && p > 1) inLast = 0
+        if (p != null && p < -.5) { if (inLast == 0L || now - inLast > 5000) inFrom = now; inLast = now }
+        return inLast != 0L && now - inLast <= 5000 && inLast - inFrom >= 60_000
+    }
+
+    /** Буфер машина в заряд не считает: он лежит ниже нуля процентов. */
+    private fun net(part: String): Double? {
+        val full = s["BMS_nominalFullPackEnergy"] ?: return null; val b = s["BMS_energyBuffer"] ?: return null; val e = s[part] ?: return null
+        return if (full - b > 1) ((e - b) / (full - b) * 100).coerceIn(0.0, 100.0) else null
+    }
+    private fun soc() = if (!tesla) s["soc"] else net("BMS_nominalEnergyRemaining") ?: s["SOCUI292"].takeIf { socFrom != 0L && last - socFrom > 15_000 }   // ёмкость не пришла: лучше заряд по BMS, чем ничего
 
     private inline fun both(a: String, b: String, f: (Double, Double) -> Double): Double? { val x = s[a] ?: return null; val y = s[b] ?: return null; return f(x, y) }
 
     fun tick() {
         val now = env.clock.now(); val dt = now - last; last = now
         learn()
+        if (tesla && socFrom == 0L && s["SOCUI292"] != null) socFrom = now
+        if (tesla) s["Odometer3B6"]?.let { counters.odo = it }     // бывает только у включённой машины и редко: помним последний
         val p = power
         val ac = s["ChargeLinePower264"] ?: 0.0
         val dc = both("FC_dcVoltage", "FC_dcCurrent") { u, i -> Math.abs(u * i) / 1000 } ?: 0.0
@@ -32,17 +51,19 @@ class Model(val car: Car, private val env: Env, val counters: Counters) {
             Car.KONA -> s["charging"] == 1.0
             Car.ID4, Car.FORD -> s["mode"] == 4.0 || s["mode"] == 6.0
             Car.SONG, Car.TANG, Car.N7 -> s["chg_state"] == 3.0
+            Car.Z009, Car.Z8X, Car.Z9X -> longInflow(p, now)
         }
         if (on && !charging) { ein = 0.0; ebat = 0.0 }
         charging = on
+        if (held > 0 && !on && (inLast == 0L || now - inLast > 5000)) { counters.regen += held; held = 0.0 }
         if (p == null || dt !in 1..2000) return                    // пропуск данных не интегрируем
         val h = dt / 3_600_000.0
         if (on) {
-            val gain = maxOf(0.0, -p) * h
+            val gain = maxOf(0.0, -p) * h + held; held = 0.0
             ebat += gain; ein += maxOf(ac, dc) * h
-            val fast = when (car) { Car.TESLA -> dc > ac; Car.KONA -> s["dc_plug"] == 1.0; Car.ID4, Car.FORD -> s["mode"] == 6.0; Car.SONG, Car.TANG, Car.N7 -> s["chg_ac"] == 0.0 }
+            val fast = when (car) { Car.TESLA -> dc > ac; Car.KONA -> s["dc_plug"] == 1.0; Car.ID4, Car.FORD -> s["mode"] == 6.0; Car.SONG, Car.TANG, Car.N7 -> s["chg_ac"] == 0.0; Car.Z009, Car.Z8X, Car.Z9X -> -p > 22 }
             if (fast) counters.dc += gain else counters.ac += gain
-        } else if (p < 0) counters.regen += -p * h
+        } else if (p < 0) { if (car.zeekr) held += -p * h else counters.regen += -p * h }
     }
 
     private fun vote(same: Boolean) { counters.sign = (counters.sign + if (same) 1 else -1).coerceIn(-20, 20) }
@@ -61,12 +82,14 @@ class Model(val car: Car, private val env: Env, val counters: Counters) {
                 rpmSamples++
                 counters.rpmFactor = if (counters.rpmFactor == 0.0) (if (rpmSamples >= 5) f else 0.0) else counters.rpmFactor + (f - counters.rpmFactor) * .02
             }
-            Car.SONG, Car.TANG, Car.N7 -> {                                          // под нагрузкой напряжение падает: отсюда знак тока
-                val u = s["pack_voltage"] ?: return; val i = s["pack_current"] ?: return
-                if ((s.age("pack_voltage") ?: 9999) > 700 || (s.age("pack_current") ?: 9999) > 700) return
+            Car.SONG, Car.TANG, Car.N7, Car.Z009, Car.Z8X, Car.Z9X -> {                                          // под нагрузкой напряжение падает: отсюда знак тока
+                val u = volts() ?: return; val i = s["pack_current"] ?: return
+                if ((s.age(if (car.zeekr) "pack_voltage_raw" else "pack_voltage") ?: 9999) > 700 || (s.age("pack_current") ?: 9999) > 700) return
+                // Зарядка идёт долго: напряжение растёт, ток спадает, и знак вышел бы обратным. Сравниваем только близкие замеры.
+                if (car.zeekr && last - lastAt > 3000) { lastU = u; lastI = i; lastAt = last; return }
                 val du = u - lastU; val di = i - lastI
                 if (lastU > 0 && Math.abs(di) > 60 && Math.abs(du) >= 2) vote(du * di < 0)
-                if (lastU == 0.0 || Math.abs(di) > 60) { lastU = u; lastI = i }
+                if (lastU == 0.0 || Math.abs(di) > 60) { lastU = u; lastI = i; lastAt = last }
             }
             Car.ID4, Car.FORD -> {}                                          // знак известен из трёх источников
         }
@@ -77,15 +100,15 @@ class Model(val car: Car, private val env: Env, val counters: Counters) {
         val p = power
         val hi = n("BattBrickVoltageMax332", "cell_vmax"); val lo = n("BattBrickVoltageMin332", "cell_vmin")
         val d = if (hi != null && lo != null) Math.round((hi - lo) * 1000).toDouble() else null
-        val soc = n("SOCUI292", "soc")?.coerceIn(0.0, 100.0)
-        val u = n("BattVoltage132", "pack_voltage")
+        val soc = soc()?.coerceIn(0.0, 100.0)
+        val u = if (tesla) s["BattVoltage132"] else volts()
         val low = n("BattBrickTempMin332", "cell_tmin"); val top = n("BattBrickTempMax332", "cell_tmax")
         val reg = when (car) { Car.TESLA -> s["BMS_maxRegenPower"]; Car.ID4, Car.FORD -> both("charge_limit_a", "pack_voltage") { a, v -> a * v / 1000 }; else -> s["max_regen"] }
         val (third, fourth) = when (car) {
             Car.TESLA -> s["RearTempStator315"] to s["DIR_oilPumpFluidT"]
             Car.KONA -> s["motor_t"] to s["inverter_t"]
             Car.ID4, Car.FORD -> s["coolant_in"] to s["coolant_out"]
-            Car.SONG, Car.TANG, Car.N7 -> s["temp_avg"] to (if (top != null && low != null) top - low else null)
+            Car.SONG, Car.TANG, Car.N7, Car.Z009, Car.Z8X, Car.Z9X -> s["temp_avg"] to (if (top != null && low != null) top - low else null)
         }
         return linkedMapOf(
             "v" to speed, "p" to p, "soc" to soc, "u" to u, "max" to hi, "min" to lo, "d" to d, "reg" to reg, "tmin" to low, "tmax" to top, "st" to third, "oil" to fourth,
@@ -101,16 +124,18 @@ class Model(val car: Car, private val env: Env, val counters: Counters) {
             Car.TESLA -> when { s["VCFRONT_isActiveHeatingBattery"] == 1.0 || s["VCFRONT_hpBatteryLoadType"] == 1.0 -> 0; s["VCFRONT_hpBatteryLoadType"] == 2.0 -> 2; else -> null }
             Car.KONA -> { val h = listOfNotNull(s["heater1_t"], s["heater2_t"]).maxOrNull(); when { h != null && top != null && h > top + 8 -> 0; cooled(s["inlet_t"]) -> 2; else -> null } }
             Car.ID4, Car.FORD -> when { (s["ptc_a"] ?: 0.0) > 1 -> 0; cooled(s["coolant_in"]) -> 2; else -> null }
-            Car.SONG, Car.TANG, Car.N7 -> null
+            Car.SONG, Car.TANG, Car.N7, Car.Z009, Car.Z8X, Car.Z9X -> null
         }
     }
 
+    private fun fresh() = s["full_new"] ?: s["BattBeginningOfLifeEnergy292"]
     private fun ratio(a: String, b: Double?) = s[a]?.let { x -> b?.takeIf { it > 1 }?.let { x / it } }
     private fun odometer(): List<Double?> = when (car) {
-        Car.TESLA -> listOf(s["Odometer3B6"], ratio("TotalDischargeKWh3D2", s["BattBeginningOfLifeEnergy292"]))
+        Car.TESLA -> listOf(s["Odometer3B6"] ?: counters.odo.takeIf { it > 0 }, ratio("TotalDischargeKWh3D2", s["BMS_nominalFullPackEnergy"]))
         Car.KONA -> listOf(s["odometer"], ratio("kwh_discharged", 64.0))
         Car.ID4, Car.FORD -> listOf(s["odometer"], s["soh"])
         Car.SONG, Car.TANG, Car.N7 -> listOf(s["odometer"], s["full_charges"])
+        Car.Z009, Car.Z8X, Car.Z9X -> listOf(s["odometer"], s["soh"])
     }
 
     private fun stats(hi: Double?, lo: Double?, d: Double?, soc: Double?, u: Double?, low: Double?, top: Double?): List<List<Double?>> {
@@ -119,9 +144,14 @@ class Model(val car: Car, private val env: Env, val counters: Counters) {
         return when (car) {
             Car.TESLA -> listOf(
                 listOf(s["BMS_dcChargerKwhTotal"], s["BMS_acChargerKwhTotal"], s["BMS_kwhRegenChargeTotal"], s["TotalChargeKWh3D2"], s["TotalDischargeKWh3D2"]),
-                listOf(s["BMS_nominalFullPackEnergy"], s["BMS_nominalEnergyRemaining"], s["BMS_energyBuffer"], s["SOCUI292"], both("BMS_expectedEnergyRemaining", "BMS_nominalFullPackEnergy") { a, b -> if (b > 1) a / b * 100 else 0.0 }),
+                listOf(s["BMS_nominalFullPackEnergy"], s["BMS_nominalEnergyRemaining"], s["BMS_energyBuffer"], net("BMS_nominalEnergyRemaining"), net("BMS_expectedEnergyRemaining")),
                 listOf(hi, lo, d, s["BattBrickVoltageMaxNum332"], s["BattBrickVoltageMinNum332"]),
-                listOf(null, null, null, null, null))                  // CAC: сообщение ещё не найдено, раздел 7.3 ТЗ
+                listOf(s["cac_max"], s["cac_min"], both("cac_max", "cac_min") { a, b -> a - b }, s["cac_max_no"], s["cac_min_no"]),
+                // вторая страница
+                listOf(s["BMS_kwhDriveDischargeTotal"], ratio("TotalChargeKWh3D2", s["BMS_nominalFullPackEnergy"]), both("BMS_nominalEnergyRemaining", "BMS_energyBuffer") { a, b -> maxOf(0.0, a - b) }, fresh(), s["BMS_chgPowerAvailable"]),
+                listOf(s["SOCUI292"], s["SOCmin292"], s["SOCmax292"], s["SOCave292"], ratio("BMS_nominalFullPackEnergy", fresh())?.let { it * 100 }),
+                listOf(top, low, if (top != null && low != null) (top + low) / 2 else null, if (hi != null && lo != null) (hi + lo) / 2 else null, s["cac_avg"]),
+                listOf(s["VCFRONT_sleepCurrent"], s["PCS_dcdcLvBusVolt"], s["PCS_dcdcHvBusVolt"], s["PCS_dcdcLvOutputCurrent"], u))
             Car.KONA -> {
                 val full = s["soh"]?.let { 64 * it / 100 }
                 listOf(own(s["kwh_charged"], s["kwh_discharged"]),
@@ -137,6 +167,13 @@ class Model(val car: Car, private val env: Env, val counters: Counters) {
                 listOf(soc, s["soc_bms"], s["temp_avg"], if (top != null && low != null) top - low else null, s["sessions"]),
                 listOf(hi, lo, d, if (hi != null && lo != null) (hi + lo) / 2 else null, u),
                 listOf(s["ah_charged"], s["ah_discharged"], s["ah_now"], s["ah_new"], both("ah_now", "ah_new") { a, b -> if (b > 1) a / b * 100 else 0.0 }))
+            Car.Z009, Car.Z8X, Car.Z9X -> {
+                val mid = if (hi != null && lo != null) (hi + lo) / 2 else null
+                listOf(own(null, null),
+                    listOf(soc, s["soc_bms"], s["soh"], s["temp_avg"], if (top != null && low != null) top - low else null),
+                    listOf(hi, lo, d, mid, u),
+                    listOf(s["pack_current"]?.let { if (c.sign < 0) -it else it }, if (u != null && mid != null && mid > 1) u / mid else null, top, low, s["aux_v"]))
+            }
         }
     }
 }

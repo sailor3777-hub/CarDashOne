@@ -127,7 +127,44 @@ class CoreTest {
         val r = Rig(Car.TESLA, Car.TESLA, true, dbc); r.tab = 1; r.run(36.0)
         assertEquals(true, r.model.state()["charging"]); assertEquals(2, r.model.state()["mode"]); assertTrue(r.num("ebat")!! > .5); assertEquals(.93, r.num("ebat")!! / r.num("ein")!!, .02); save("tesla-1", r, Car.TESLA)
         val q = Rig(Car.TESLA, Car.TESLA, true, dbc); q.tab = 2; q.run(5.0); @Suppress("UNCHECKED_CAST") val s = q.model.state()["stats"] as List<List<Double?>>
-        assertEquals(listOf(3120.4, 8410.7, 4875.2, 16406.3, 16120.6), s[0].map { Math.round(it!! * 10) / 10.0 }); assertEquals(70.6, s[1][4]!!, .1); assertTrue(s[3].all { it == null }); save("tesla-2", q, Car.TESLA)
+        assertEquals(listOf(3120.4, 8410.7, 4875.2, 16406.3, 16120.6), s[0].map { Math.round(it!! * 10) / 10.0 }); assertEquals(70.6, s[1][4]!!, .1); assertEquals(71.4, s[1][0]!!, .01); assertEquals(3.2, s[1][2]!!, .01)
+        assertEquals(8, s.size); assertTrue("пустые строки: $s", s.flatten().all { it != null }); assertEquals(listOf(205.8, 203.4, 2.4, 12.0, 57.0), s[3].map { Math.round(it!! * 10) / 10.0 }); assertEquals(145.0, s[4][4]!!, .01); assertEquals(-203.0, s[7][0]!!, .01)
+        assertEquals(84210.0, (q.model.state()["od"] as List<*>)[0] as Double, .01); save("tesla-2", q, Car.TESLA)
+    }
+    @Test fun `Tesla заряд без буфера, оба вида 0x352, пустые страницы не стирают ёмкость`() {
+        // числа со скриншота владельца
+        val c = FakeClock(); val st = Store(c); val m = Model(Car.TESLA, Env(c, st, Status()), Counters()); val t = TeslaDecoder(dbc)
+        fun frame(id: Int, size: Int, vararg v: Triple<Int, Int, Int>) = CanFrame(id, ByteArray(size).also { d -> for ((s, l, x) in v) putBits(d, s, l, x) }, 0)
+        fun feed(f: CanFrame) { for ((k, x) in t.decode(f)) st.put(k, x, TeslaDecoder.ttl(f.id)); m.tick() }
+        feed(CanFrame(0x292, dbc.messages[0x292]!!.encode(mapOf("SOCUI292" to 58.1, "SOCmin292" to 54.0, "SOCmax292" to 58.7, "SOCave292" to 58.5, "BattBeginningOfLifeEnergy292" to 52.4)), 0)); assertNull(m.state()["soc"])
+        val a = frame(0x352, 8, Triple(16, 16, 2215), Triple(32, 16, 1195), Triple(48, 16, 1195)); val b = frame(0x352, 8, Triple(0, 2, 1), Triple(16, 16, 199), Triple(32, 16, 1195), Triple(48, 16, 900))
+        val e = CanFrame(0x352, byteArrayOf(2, 0x26, 2, 0x20, 2, 0x80.toByte(), 0, 0), 0)
+        repeat(4) { for (f in listOf(b, e, a, e, CanFrame(0x352, ByteArray(8), 0))) { feed(f); c.t += 1000 } ; @Suppress("UNCHECKED_CAST") assertEquals(44.3, (m.state()["stats"] as List<List<Double?>>)[1][0]!!, .01) }
+        assertEquals(51.8, m.state()["soc"] as Double, .1)
+        feed(frame(0x3D2, 8, Triple(0, 31, 23_038_000), Triple(32, 31, 23_705_000))); @Suppress("UNCHECKED_CAST") val s = m.state()["stats"] as List<List<Double?>>
+        assertEquals(520.0, (m.state()["od"] as List<*>)[1] as Double, .5); assertEquals(535.0, s[4][1]!!, .5); assertEquals(21.9, s[4][2]!!, .05); assertEquals(58.1, s[5][0]!!, .01)
+        // прежний вид и нулевой кадр после него
+        val o = TeslaDecoder(dbc); val old = CanFrame(0x352, dbc.messages[0x352]!!.encode(mapOf("BMS_nominalFullPackEnergy" to 71.4, "BMS_nominalEnergyRemaining" to 51.6, "BMS_expectedEnergyRemaining" to 51.3, "BMS_idealEnergyRemaining" to 51.6, "BMS_energyBuffer" to 3.2)), 0)
+        assertEquals(71.4, o.decode(old)["BMS_nominalFullPackEnergy"]!!, .01); assertTrue(o.decode(CanFrame(0x352, ByteArray(8), 0)).isEmpty())
+        // CAC: оба вида, чужая страница и «нет данных»; держится между редкими кадрами
+        fun cac(base: IntArray) = frame(0x3B2, 8, Triple(base[0], 13, 1320), Triple(base[1], 13, 1301), Triple(base[2], 7, 82), Triple(base[3], 13, 1320), Triple(base[4], 7, 14))
+        for (l in listOf(intArrayOf(8, 24, 37, 44, 57), intArrayOf(6, 19, 32, 40, 56))) { val v = t.decode(cac(l)); assertEquals(listOf(132.0, 130.1, 132.0, 83.0, 15.0), listOf("cac_avg", "cac_min", "cac_max", "cac_min_no", "cac_max_no").map { Math.round(v[it]!! * 10) / 10.0 }) }
+        assertTrue(t.decode(CanFrame(0x3B2, ByteArray(8) { if (it == 0) 5 else 60 }, 0)).isEmpty()); assertTrue(t.decode(CanFrame(0x3B2, ByteArray(8) { if (it == 0) 0 else -1 }, 0)).isEmpty())
+        feed(cac(intArrayOf(8, 24, 37, 44, 57))); feed(CanFrame(0x3B6, dbc.messages[0x3B6]!!.encode(mapOf("Odometer3B6" to 91234.0)), 0)); c.t += 120_000
+        assertEquals(132.0, st["cac_max"]!!, .01); assertEquals(91234.0, st["Odometer3B6"]!!, .01); assertTrue(t.decode(CanFrame(0x3B6, ByteArray(4) { -1 }, 0)).isEmpty())
+    }
+    @Test fun `пробег Tesla виден и у выключенной машины`() {
+        val c = FakeClock(); val k = Counters(); fun od(m: Model) = (m.state()["od"] as List<*>)[0]
+        val e = Env(c, Store(c), Status()); val m = Model(Car.TESLA, e, k); assertNull(od(m))
+        e.store.put("Odometer3B6", 91234.0, TeslaDecoder.ttl(0x3B6)); m.tick(); c.t += 8 * 3_600_000; m.tick(); assertNull(e.store["Odometer3B6"]); assertEquals(91234.0, od(m))
+        val e2 = Env(c, Store(c), Status()); val n = Model(Car.TESLA, e2, Counters(odo = k.odo)); n.tick(); assertEquals(91234.0, od(n))
+        e2.store.put("Odometer3B6", 91300.0); n.tick(); assertEquals(91300.0, od(n))
+    }
+    @Test fun `Tesla прежний вид 0x352 и статистика через простой клон`() {
+        val r = Rig(Car.TESLA, Car.TESLA, true, dbc); r.link.paged = false; r.run(3.0); assertEquals(71.0, r.num("soc")!!, .2)
+        val q = Rig(Car.TESLA, Car.TESLA, false, dbc); q.tab = 2; q.run(20.0); @Suppress("UNCHECKED_CAST") val s = q.model.state()["stats"] as List<List<Double?>>
+        assertTrue("пустые строки: $s", s.flatten().all { it != null }); assertTrue("ATCM71B" in q.link.sent); assertTrue(q.link.sent.none(Elm::isHex))
+        assertTrue(q.env.status.journal().any { it.startsWith("3B2#") })
     }
     @Test fun `адаптер без молчаливого режима не допускается к Tesla`() {
         val r = Rig(Car.TESLA, Car.TESLA, true, dbc); r.link.silentKnown = false
@@ -196,6 +233,35 @@ class CoreTest {
             assertTrue(PollProfile.load(car).requests.all { Triple(it.tx, it.rx, it.cmd) in known })
             refused(CommandGuard(PollProfile.load(car)), "221FFD", "2E1FFC1027983A", "1003")
         }
+    }
+    @Test fun `Zeekr проходят полный путь по длинным адресам`() {
+        for (car in listOf(Car.Z009, Car.Z8X, Car.Z9X)) {
+            val z = PollProfile.load(car); val r = Rig(car, car, false, dbc); r.run(40.0)
+            assertEquals(Phase.LIVE, r.env.status.phase); assertTrue("ATCP1D" in r.link.sent && "ATCP17" !in r.link.sent); assertTrue(r.frames.any { it.id == 0x1EC6AE80 })
+            assertEquals(z.requests.map { it.cmd }.toSet(), asked(r)); assertEquals(71.0, r.num("soc")!!, .01); assertEquals(69.74, r.num("bms")!!, .01); assertEquals(6.0, r.num("d")!!, 1.0)
+            assertEquals(r.world(car).u, r.num("u")!!, 25.0); assertNull(r.num("v")); assertNull(r.num("reg")); assertEquals(false, r.model.state()["charging"])
+            @Suppress("UNCHECKED_CAST") val s = r.model.state()["stats"] as List<List<Double?>>
+            assertTrue("$car $s", s.drop(1).flatten().all { it != null }); assertEquals(if (car == Car.Z009) 110.0 else 220.0, s[3][1]!!, 6.0); save("${car.id}-0", r, car); save("${car.id}-2", r, car)
+            val q = Rig(car, car, false, dbc); q.tab = 1; q.run(80.0); assertEquals(true, q.model.state()["charging"]); assertTrue(q.model.counters.dc > 1); assertEquals(0.0, q.model.counters.ac, 0.0); assertEquals(0.0, q.model.counters.regen, 1e-9); save("${car.id}-1", q, car)
+            val g = CommandGuard(z); refused(g, "224801"); g.check("ATSHD01635"); g.check("224801")
+            refused(g, "1003", "1181", "14FFFFFF", "31013003", "2E4801", "22FE42", "ATCP17", "ATSHFC007B", "ATSH735", "ATFCSH17FC007B")
+        }
+        val w = Rig(Car.Z009, Car.Z009, false, dbc); w.link.longAddresses = false
+        try { w.run(10.0); fail() } catch (e: SessionEnd) { assertEquals(Phase.WEAK, e.phase) }; assertTrue(asked(w).isEmpty())
+    }
+    @Test fun `Zeekr масштаб напряжения и зарядка по току`() {
+        val c = FakeClock(); val e = Env(c, Store(c), Status()); val k = Counters(); val m = Model(Car.Z9X, e, k)
+        fun u(raw: Double): Any? { e.store.put("pack_voltage_raw", raw, 600_000); return m.state()["u"] }
+        assertEquals(423.7, u(42370.0)); assertEquals(847.4, u(8474.0)); assertNull(u(0.0)); assertNull(u(65535.0)); assertNull(u(20000.0)); u(40000.0)
+        fun go(sec: Int, amps: Double) = repeat(sec) { c.t += 1000; e.store.put("pack_current", amps, 600_000); m.tick() }
+        go(1, 0.0); go(20, -25.0); assertEquals(0.0, k.regen, 0.0); go(1, 25.0)
+        assertEquals(200.0 / 3600, k.regen, 1e-9); assertEquals(false, m.state()["charging"])
+        go(90, -25.0); assertEquals(true, m.state()["charging"]); assertEquals(900.0 / 3600, k.ac, 1e-9); assertEquals(200.0 / 3600, k.regen, 1e-9); assertEquals(0.0, k.dc, 0.0)
+        go(10, 0.5); assertEquals(false, m.state()["charging"])
+    }
+    @Test fun `выключенный Zeekr перестаём опрашивать`() {
+        val r = Rig(Car.Z009, Car.Z009, false, dbc); r.link.carOn = false; r.run(80.0); assertEquals(Phase.SLEEP, r.env.status.phase)
+        r.link.carOn = true; r.run(15.0); assertEquals(Phase.LIVE, r.env.status.phase)
     }
     @Test fun `Song Plus сам находит знак тока`() {
         for (flip in listOf(false, true)) {

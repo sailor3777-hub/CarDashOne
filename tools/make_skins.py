@@ -55,7 +55,7 @@ a.r("num(c,s.p.toFixed(s.p<99.95?1:0),3,KX", "num(c,LIVE.num(s.p,1,3),3,KX")
 a.r("num(c,s.soc.toFixed(0),4,px", "num(c,s.soc,4,px")
 # статистика: число знаков после точки и разрядов — из макета, значения — живые
 a.r("live(c){OD.forEach(f=>num(c,f[1],f[3]", "live(c){const s=LIVE.view(),dp=f=>(f[1].split('.')[1]||'').length,val=(x,f)=>x==null?'-'.repeat(Math.min(3,f[3])):LIVE.num(x,dp(f),f[3]);OD.forEach((f,i)=>num(c,val(s.od?.[i],f),f[3]")
-a.r("ST.forEach((g,i)=>g.forEach((f,j)=>num(c,f[1],f[3]", "ST.forEach((g,i)=>g.forEach((f,j)=>num(c,val(s.stats?.[i]?.[j],f),f[3]")
+a.r("ST.forEach((g,i)=>g.forEach((f,j)=>num(c,f[1],f[3]", "ST.forEach((g,i)=>g.forEach((f,j)=>num(c,val(s.stats?.[PG*4+i]?.[j],f),f[3]")
 a.r("L(c,f[0],x,y-10,24,'left')", "L(c,f[0].replace('19.12',LIVE.since),x,y-10,24,'left')")
 # строка состояния вместо «Демо»
 a.r("txt(c,'Демо',392,693,28,C.eng,'left')}", "}")
@@ -104,17 +104,17 @@ h.r("const t=night?'День':'Ночь'", "const t=tr(night?'День':'Ноч�
 h.r("val('u',122,282", "val('u',tr.code=='ru'?122:134,282")
 # статистика
 h.r("function fx2(now){if(!t3)return;", """function live2(){const s=LIVE.view(),q=s.stats||[],z=q[0]||[],od=s.od||[],en=CA.en.map(i=>z[i]),tot=CA.tot.map(i=>z[i]);
-  const vals=[od[0],od[1],...tot,...en,...[q[1],q[2],q[3]].flatMap(g=>g||[null,null,null,null,null])];
+  const vals=[od[0],od[1],...tot,...(PG?[4,5,6,7].map(i=>q[i]):[en,q[1],q[2],q[3]]).flatMap(g=>g||[null,null,null,null,null])];
   nums.forEach((n,i)=>{const v=vals[i];n.v=v??0;n.s=v==null?'—':n.sp?v.toFixed(0).replace(/\\B(?=(\\d{3})+$)/g,' '):v.toFixed(n.d);if(!t3&&n.e.textContent!==n.s)n.e.textContent=n.s});
   const sum=en.reduce((a,x)=>a+(x??0),0);let x=64;brs.forEach((b,i)=>{b.w=sum?Math.max(4,1460*(en[i]??0)/sum):0;b.e.setAttribute('x',x);x+=b.w+6;if(!t3)b.e.setAttribute('width',b.w)})}
 function fx2(now){if(vis.has(2))live2();if(!t3)return;""")
 h.r("if(a<1){s=", "if(a<1&&n.s!=='—'){s=")
 # состояние вместо «Демо»
 h.r("lab('Демо',384,686)", "'<g data-menu role=\"button\" tabindex=\"0\" aria-label=\"Связь и меню\"><rect x=\"366\" y=\"644\" width=\"150\" height=\"66\" fill=\"transparent\"/><circle data-dot cx=\"386\" cy=\"677\" r=\"7\"/><text data-tag x=\"402\" y=\"686\" font-size=\"26\" class=\"m\"></text></g>'")
-h.r("[data-go],[data-mode],[data-car]{cursor:pointer}", "[data-go],[data-mode],[data-car],[data-menu]{cursor:pointer}")
+h.r("[data-go],[data-mode],[data-car],[data-page]{cursor:pointer}", "[data-go],[data-mode],[data-car],[data-page],[data-menu]{cursor:pointer}")
 h.r("const act=e=>{", "const act=e=>{if(e.target.closest('[data-menu]')){LIVE.open();return 1}")
 h.r("const draw=force=>{", "const draw=force=>{const tg=LIVE.status(),dc=LIVE.good()?'var(--reg)':'var(--pow)';for(const s of S){const e=s.querySelector('[data-tag]');if(e.textContent!==tg)e.textContent=tg;s.querySelector('[data-dot]').style.fill=dc}")
-h.r("function setCar(id,first){const k=cur;car=id;", "function setCar(id,first){if(first)LIVE.car=id;else if(!LIVE.setCar(id))return;const k=cur;car=id;")
+h.r("function setCar(id,first){const k=cur;car=id;PG=0;", "function setCar(id,first){if(first)LIVE.car=id;else if(!LIVE.setCar(id))return;const k=cur;car=id;PG=0;")
 h.r("try{localStorage.setItem('cc-car',id)}catch{}", "")
 h.r("let c0='tesla';try{c0=localStorage.getItem('cc-car')||c0}catch{}", "let c0=LIVE.car0;LIVE.own=[[()=>'Эффекты: '+(fx?'вкл':'выкл'),()=>$('fx').click()]];")
 h.r("const loop=t=>{", "const loop=t=>{LIVE.tab(cur);")

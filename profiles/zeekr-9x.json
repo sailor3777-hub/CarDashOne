@@ -1,0 +1,239 @@
+{
+ "id": "zeekr-9x",
+ "name": "Zeekr 9X",
+ "bus": "CAN 29 bit, 500 kbit/s",
+ "note": "byte = смещение от нуля в данных ответа после эха 62 и номера. Старший байт первым, если не указано littleEndian. Всё проверить на машине. Адрес и заряд от Zeekr 001 (WiCAN), остальные номера от батареи Geely SEA: Volvo EX30 и Zeekr 100 кВт·ч (Battery-Emulator). Скорости, пробега и признака зарядки в источниках нет. Гибрид на платформе SEA-S, 900 В. Данных о ней нет, может не ответить ни один запрос.",
+ "alive": [
+  [
+   "contactor_open",
+   0
+  ]
+ ],
+ "requests": [
+  {
+   "tx": "1DD01635",
+   "rx": "1EC6AE80",
+   "cmd": "224801",
+   "every": 0,
+   "signals": [
+    {
+     "id": "soc",
+     "label": "SOC на экране (пересчёт из BMS)",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.002127659574468085,
+     "offset": -3.1914893617021276,
+     "unit": "%",
+     "signed": false,
+     "evidence": "uncertain"
+    },
+    {
+     "id": "soc_bms",
+     "label": "SOC BMS",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.002,
+     "offset": 0,
+     "unit": "%",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "1DD01635",
+   "rx": "1EC6AE80",
+   "cmd": "224803",
+   "every": 0,
+   "signals": [
+    {
+     "id": "pack_voltage_raw",
+     "label": "Напряжение пака без множителя: 0.01 В у батарей на 400 В, у 900 В не известно",
+     "byte": 0,
+     "len": 2,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "1DD01635",
+   "rx": "1EC6AE80",
+   "cmd": "224802",
+   "every": 0,
+   "signals": [
+    {
+     "id": "pack_current",
+     "label": "Ток батареи, в источнике под вопросом, знак уточняется сам",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.1,
+     "offset": -1638,
+     "unit": "A",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "1DD01635",
+   "rx": "1EC6AE80",
+   "cmd": "224907",
+   "every": 2000,
+   "signals": [
+    {
+     "id": "cell_vmax",
+     "label": "Ячейка макс",
+     "byte": 1,
+     "len": 2,
+     "scale": 0.001,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "1DD01635",
+   "rx": "1EC6AE80",
+   "cmd": "224908",
+   "every": 2000,
+   "signals": [
+    {
+     "id": "cell_vmin",
+     "label": "Ячейка мин",
+     "byte": 1,
+     "len": 2,
+     "scale": 0.001,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "1DD01635",
+   "rx": "1EC6AE80",
+   "cmd": "22491A",
+   "every": 2000,
+   "signals": [
+    {
+     "id": "contactor_open",
+     "label": "Плюсовой контактор: 0 замкнут, 1 разомкнут",
+     "byte": 0,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "",
+     "signed": false,
+     "evidence": "uncertain",
+     "bit": 5
+    }
+   ]
+  },
+  {
+   "tx": "1DD01635",
+   "rx": "1EC6AE80",
+   "cmd": "224945",
+   "every": 5000,
+   "signals": [
+    {
+     "id": "cell_tmax",
+     "label": "Температура ячеек макс",
+     "byte": 1,
+     "len": 2,
+     "scale": 0.01,
+     "offset": -50,
+     "unit": "C",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "1DD01635",
+   "rx": "1EC6AE80",
+   "cmd": "2249A1",
+   "every": 5000,
+   "signals": [
+    {
+     "id": "cell_tmin",
+     "label": "Температура ячеек мин",
+     "byte": 1,
+     "len": 2,
+     "scale": 0.01,
+     "offset": -50,
+     "unit": "C",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "1DD01635",
+   "rx": "1EC6AE80",
+   "cmd": "22491B",
+   "every": 5000,
+   "signals": [
+    {
+     "id": "temp_avg",
+     "label": "Температура средняя",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.01,
+     "offset": -50,
+     "unit": "C",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "1DD01635",
+   "rx": "1EC6AE80",
+   "cmd": "22EE02",
+   "every": 10000,
+   "signals": [
+    {
+     "id": "aux_v",
+     "label": "Питание блока батареи, сеть 12 В",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.001,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  },
+  {
+   "tx": "1DD01635",
+   "rx": "1EC6AE80",
+   "cmd": "22489A",
+   "every": 60000,
+   "signals": [
+    {
+     "id": "soh",
+     "label": "SOH",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.01,
+     "offset": 0,
+     "unit": "%",
+     "signed": false,
+     "evidence": "uncertain"
+    }
+   ]
+  }
+ ],
+ "sources": [
+  "https://github.com/meatpiHQ/wican-fw (vehicle_profiles/zeekr/zeekr-001.json)",
+  "https://github.com/dalathegreat/Battery-Emulator (GEELY-SEA-BATTERY)"
+ ]
+}

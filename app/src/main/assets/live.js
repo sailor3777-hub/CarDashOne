@@ -50,7 +50,7 @@ const css = `#menu{position:fixed;inset:0;z-index:9;display:none;overflow:auto;p
 #menu button{min-height:56px}#menu button[aria-pressed=false]{opacity:.62}#menu pre{white-space:pre-wrap;font:13px/1.5 monospace;max-height:40vh;overflow:auto;margin:0}#menu details{margin:8px 0 24px}#menu summary{min-height:48px;display:flex;align-items:center;cursor:pointer}`;
 document.head.append($('style', {}, css));
 let menu, text, list, line, rec, log;
-const fast = () => (L.s.v ?? 0) > 5 && !L.s.demo;
+const fast = () => (L.s.v ?? (L.s.p > 15 ? 99 : 0)) > 5 && !L.s.demo;                 // скорость неизвестна (Zeekr): едем, если тратим больше 15 кВт
 function build() {
   const b = (t, f, a = {}) => $('button', { type: 'button', ...a, on: () => { C('tap'); f() } }, tr(t));
   text = $('h2'); line = $('p'); list = $('div', { class: 'r' }); log = $('pre');

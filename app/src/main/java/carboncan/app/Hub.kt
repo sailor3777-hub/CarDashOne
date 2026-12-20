@@ -61,13 +61,13 @@ object Hub {
         val since = prefs.getString("$k.since", null) ?: SimpleDateFormat("dd.MM", Locale.ROOT).format(Date()).also { prefs.edit().putString("$k.since", it).apply() }
         val env = Env(PhoneClock, Store(PhoneClock), Status()) { f -> if (!demo) log?.add(f); for (l in frames) l(f) }
         env.tab = tab
-        val c = if (demo) Counters(312.5, 486.1, 205.3, since) else Counters(d("dc"), d("ac"), d("regen"), since, d("rpm"), prefs.getInt("$k.sign", 0))
+        val c = if (demo) Counters(312.5, 486.1, 205.3, since) else Counters(d("dc"), d("ac"), d("regen"), since, d("rpm"), prefs.getInt("$k.sign", 0), d("odo"))
         return Run(car, env, Model(car, env, c))
     }
     private fun save(r: Run) {
         if (demo) return
         val k = key(r.car); val c = r.model.counters
-        prefs.edit().putLong("$k.dc", c.dc.toBits()).putLong("$k.ac", c.ac.toBits()).putLong("$k.regen", c.regen.toBits()).putLong("$k.rpm", c.rpmFactor.toBits()).putInt("$k.sign", c.sign).apply()
+        prefs.edit().putLong("$k.dc", c.dc.toBits()).putLong("$k.ac", c.ac.toBits()).putLong("$k.regen", c.regen.toBits()).putLong("$k.rpm", c.rpmFactor.toBits()).putInt("$k.sign", c.sign).putLong("$k.odo", c.odo.toBits()).apply()
     }
 
     private fun tick() {

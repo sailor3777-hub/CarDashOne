@@ -10,6 +10,7 @@ st={p.stem:json.loads(p.read_text('utf-8')) for p in (R/'core/build/ui-states').
 none={'car':'tesla','phase':'SILENT','text':'Машина молчит. Проверьте кабель, зажигание и выбор машины','since':'19.12','demo':False,'stats':[],'od':[]}
 jobs=[(sk,n,int(n[-1]),n.split('-')[0],n in('kona-1','id4-2','song-0') if sk[0]=='a' else n in('tesla-1','id4-0')if sk[0]=='h' else n in('tesla-2','kona-1','tang-0'),st[n],'') for sk in('amplifier','horizon','fighter') for n in sorted(st)]
 jobs+=[(sk,'none',0,'tesla',False,none,'') for sk in('amplifier','horizon','fighter')]+[(sk,'cars',0,'id4',False,st['id4-0'],'openCars();') for sk in('amplifier','horizon','fighter')]+[(sk,'menu',0,'tesla',False,{**st['tesla-0'],'text':'Связь есть','adapter':'ELM327 v1.5','volt':14.1,'rate':412,'loss':0.4,'fast':True,'v':0},'LIVE.open();') for sk in('amplifier','horizon','fighter')]
+jobs+=[(sk,'page2',2,'tesla',False,st['tesla-2'],"document.querySelectorAll('#list [data-go=\"2\"]')[2]?.dispatchEvent(new MouseEvent('click',{bubbles:true}));const cv=document.querySelectorAll('#list canvas')[2];if(!document.querySelector('#list [data-go]')){const r=cv.getBoundingClientRect();cv.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:r.left+r.width*.5,clientY:r.top+r.height*.5}))}") for sk in('amplifier','horizon','fighter')]
 if len(sys.argv)>2:jobs=[j for j in jobs if j[0] in sys.argv[2:]]
 def shot(j):
     sk,n,tab,car,night,s,extra=j
