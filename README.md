@@ -61,3 +61,9 @@ adb pull /sdcard/Android/data/local.carboncan/files/logs logs
 - Tesla: CAC (0x3B2), новый вид 0x352, 0x212 и 0x2B4 взяты из Battery-Emulator и разобраны в [Tesla.kt](core/src/main/kotlin/carboncan/core/Tesla.kt). На машине не сверены. Первые кадры этих сообщений пишутся в конец журнала связи.
 - Режим сверки, предупреждения, отчёты о поездках, экспорт CSV, вкладки ячеек, привода и графиков.
 - Шрифты макетов не вложены, используются похожие системные. Положить `SofiaSansCondensed.ttf` и `Geologica.ttf` в `app/src/main/assets/fonts`.
+
+## Авторские права
+
+© 2026 sailor3777-hub. Все права защищены. All rights reserved.
+
+Файл [dbc/Model3CAN.dbc](dbc/Model3CAN.dbc) взят из проекта joshwardell/model3dbc, у него своя лицензия: [dbc/LICENSE](dbc/LICENSE).
