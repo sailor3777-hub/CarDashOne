@@ -16,10 +16,12 @@ adb install -r app\build\outputs\apk\debug\app-debug.apk
 
 Перед подключением полностью закройте ScanMyTesla: адаптер держит одно соединение.
 
-## Собрать (Git Bash, интернет не нужен)
+`adb` лежит в Android SDK, папка `platform-tools`.
+
+## Собрать (Git Bash)
 
 ```bash
-source env.sh
+source env.sh                             # свои пути к JDK, SDK и Gradle — в env.local.sh
 python tools/make_skins.py                # экраны из design/*.html
 G :core:test :app:assembleDebug           # тесты и APK
 python tools/ui_test.py                   # касания и правила экранов, нужен Edge

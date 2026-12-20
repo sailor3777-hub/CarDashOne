@@ -1,6 +1,9 @@
 .gradle/
 build/
 local.properties
+env.local.sh
+*.jks
+*.keystore
 *.candump.gz
 *.apk
 .idea/

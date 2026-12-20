@@ -73,7 +73,7 @@ Tesla ── кабель-переходник ── vLinker FS ))) Bluetooth )
 
 ## 5. Технологии
 
-- Kotlin без сторонних библиотек. minSdk 26, targetSdk 37. Сборка: AGP 9.5.3, Gradle 9.9.4, JDK 21 из `<Android>`.
+- Kotlin без сторонних библиотек. minSdk 26, targetSdk 37. Сборка: AGP 9.5.3, Gradle 9.9.4, JDK 21.
 - **Экраны — утверждённые макеты внутри WebView** (решение 19.12.2026). Так вид совпадает с принятым до точки. `tools/make_skins.py` подменяет в `design/*.html` только источники чисел. Правки вида вносятся в `design/`, а не в `app/src/main/assets`.
 - Страницы берутся только из приложения, сеть в WebView закрыта. История (версия 3) — Room.
 - Foreground Service типа `connectedDevice`: соединение и запись живут при погашенном экране.
