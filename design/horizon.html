@@ -96,7 +96,7 @@ const spd=t=>{t=(t%45+45)%45;for(let i=1;i<K.length;i++)if(t<=K[i][0]){const a=K
 const pwr=t=>{const ms=spd(t)/3.6,a=(spd(t+.1)-spd(t-.1))/.72;return clamp((MASS*a*ms+.4*ms**3+190*ms)/1000/(a>0?.9:1.1)+.6,-REG,PCAP)};
 const drive=t=>{const p=pwr(t),c=CA.v-p*.00082,w=Math.sin(t*2*PI/45),[st,oil]=CA.hot(w);return{p,v:Math.round(spd(t)),kw:Math.round(p),soc:71,u:(c*NC).toFixed(1),...cellsOf(c+.003,c-.004),reg:REG,tmin:DT?28.5:29,tmax:31,st,oil}};
 const LIM=80,chg=t=>{const u=(t%45)/45,soc=12+68*u,p=Math.min(1,u*22)*chgKw(soc),c=CA.cv(soc)+p*.0004,d=5+Math.round(p/40),hi=c+d*.0004,k=Math.max(0,1-u*2),tc=17+CA.tc*Math.min(1,u*1.6),eb=(soc-12)*CA.kwh,[st,oil]=CA.hotc(k,tc),x=cellsOf(hi,hi-d/1000);
-  return{raw:soc,soc:Math.floor(soc),kw:Math.round(p),...x,u:(c*NC).toFixed(1),ebat:eb.toFixed(1),ein:(eb/.93).toFixed(1),bms:(soc*.955).toFixed(1),tmin:tc-2.5,tmax:tc,st,oil,m:tc<25?0:tc<CA.cool?1:2}};
+  return{raw:soc,soc:Math.floor(soc),kw:p.toFixed(p<99.95?1:0),...x,u:(c*NC).toFixed(1),ebat:eb.toFixed(1),ein:(eb/.93).toFixed(1),bms:(soc*.955).toFixed(1),tmin:tc-2.5,tmax:tc,st,oil,m:tc<25?0:tc<CA.cool?1:2}};
 
 /* ---------- кирпичики ---------- */
 const val=(k,x,y,z,u='',a='start',w=500)=>`<text class="v" x="${x}" y="${y}" font-size="${z}" font-weight="${w}" text-anchor="${a}"><tspan data-k="${k}"></tspan>${u&&`<tspan class="u" font-size="${Math.max(24,z*.42)}" dx="${z*.14}">${u}</tspan>`}</text>`;

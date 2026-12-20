@@ -3,7 +3,7 @@ import json,os,pathlib,shutil,subprocess,sys,tempfile
 from concurrent.futures import ThreadPoolExecutor
 from PIL import Image
 sys.stdout.reconfigure(encoding='utf-8')
-R=pathlib.Path(__file__).resolve().parent.parent;W=pathlib.Path(tempfile.mkdtemp());OUT=pathlib.Path(sys.argv[1]);OUT.mkdir(parents=True,exist_ok=True)
+R=pathlib.Path(__file__).resolve().parent.parent;W=pathlib.Path(tempfile.mkdtemp());OUT=pathlib.Path(sys.argv[1]);LANG=([a[7:] for a in sys.argv if a.startswith('--lang=')]+['ru'])[0];sys.argv=[a for a in sys.argv if a[:2]!='--'];OUT.mkdir(parents=True,exist_ok=True)
 shutil.copytree(R/'app/src/main/assets',W/'a')
 EDGE=r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 st={p.stem:json.loads(p.read_text('utf-8')) for p in (R/'core/build/ui-states').glob('*.json')}
@@ -16,9 +16,9 @@ def shot(j):
     if n=='cars':extra="document.getElementById('car').click()"
     t=(W/'a'/f'{sk}.html').read_text('utf-8')
     t=t.replace('<script src="live.js">',f"<script>localStorage.setItem('cc-mode','{'night' if night else 'day'}');addEventListener('error',e=>console.log('JSERR '+e.message+' '+e.lineno))</script><script src=\"live.js\">")
-    t=t.replace('</body>',f"<script>const ST={json.dumps(s)};push(ST);setInterval(()=>push(ST),100);setTimeout(()=>{{{extra}}},900)</script></body>")
+    t=t.replace('</body>',f"<script>const ST={json.dumps(s)};push(ST);setInterval(()=>push(ST),100);setTimeout(()=>{{{extra}}},900);setInterval(()=>{{const m=[...tr.miss];tr.miss.clear();for(const e of document.querySelectorAll('#list text,#cars span,#menu button:not([lang]),#menu h2'))if(tr.code!='ru'&&/[А-Яа-яЁё]/.test(e.textContent))m.push(e.textContent);if(m.length)console.log('JSERR нет перевода: '+m.join(' | '))}},1200)</script></body>")
     f=W/'a'/f'{sk}-{n}.html';f.write_text(t,'utf-8');o=OUT/f'{sk}-{n}.png'
-    r=subprocess.run([EDGE,'--headless=new','--disable-gpu','--enable-logging=stderr','--allow-file-access-from-files',f'--user-data-dir={W/(sk+n)}','--virtual-time-budget=4000','--window-size=1200,540',f'--screenshot={o}',f'{f.as_uri()}?s={tab}&car={car}'],capture_output=True,timeout=90)
+    r=subprocess.run([EDGE,'--headless=new','--disable-gpu','--enable-logging=stderr','--allow-file-access-from-files',f'--user-data-dir={W/(sk+n)}','--virtual-time-budget=4000','--window-size=1200,540',f'--screenshot={o}',f'{f.as_uri()}?s={tab}&car={car}&lang={LANG}'],capture_output=True,timeout=90)
     err=[l for l in r.stderr.decode('utf-8','replace').splitlines() if 'JSERR' in l or 'Uncaught' in l]
     return sk,n,err,o
 with ThreadPoolExecutor(4) as ex:res=list(ex.map(shot,jobs))

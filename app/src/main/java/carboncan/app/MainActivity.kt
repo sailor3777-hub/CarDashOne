@@ -56,7 +56,7 @@ class MainActivity : Activity() {
         else @Suppress("DEPRECATION") { window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or View.SYSTEM_UI_FLAG_FULLSCREEN or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or View.SYSTEM_UI_FLAG_LAYOUT_STABLE }
     }
 
-    private fun toast(id: Int) = runOnUiThread { Toast.makeText(this, id, Toast.LENGTH_LONG).show() }
+    private fun toast(id: Int) = runOnUiThread { Toast.makeText(this, Lang.text(this, id), Toast.LENGTH_LONG).show() }
     private fun connect(addr: String) {
         if (!Hub.allowed()) {
             pendingAdapter = addr
@@ -75,7 +75,7 @@ class MainActivity : Activity() {
     /** Мост для скинов. Вызовы приходят не из главного потока. */
     @Suppress("unused")
     private inner class Bridge {
-        @JavascriptInterface fun info(): String = Json.write(mapOf("car" to Hub.run.car.id, "since" to Hub.run.model.counters.since, "allowed" to Hub.allowed()))
+        @JavascriptInterface fun info(): String = Json.write(mapOf("car" to Hub.run.car.id, "since" to Hub.run.model.counters.since, "allowed" to Hub.allowed(), "lang" to Lang.code(this@MainActivity)))
         @JavascriptInterface fun setCar(id: String): Boolean = Hub.setCar(id)
         @JavascriptInterface fun setTab(i: Int) = Hub.setTab(i)
         @JavascriptInterface fun devices(): String = Hub.devices()
@@ -90,6 +90,10 @@ class MainActivity : Activity() {
         @JavascriptInterface fun skin(name: String) {
             if (name !in setOf("amplifier", "horizon", "fighter")) return
             getSharedPreferences("ui", MODE_PRIVATE).edit().putString("skin", name).apply(); runOnUiThread { load(name) }
+        }
+        @JavascriptInterface fun lang(code: String) {
+            if (code !in Lang.all) return
+            Lang.set(this@MainActivity, code); LinkService.refresh(this@MainActivity); runOnUiThread { web.reload() }
         }
         @JavascriptInterface fun tap() { web.post { web.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY) } }
     }

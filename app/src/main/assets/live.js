@@ -25,7 +25,7 @@ L.view = () => {
   return { ...s, v, p: p ?? 0, hasP: p != null, pk };
 };
 L.busy = () => L.s.phase !== 'LIVE' || (L.s.p ?? 0) > 150 || performance.now() - L.at > 2500;
-L.status = () => L.s.demo ? 'Демо' : ({ LIVE: 'Связь', IDLE: 'Меню', CONNECTING: 'Ищу…', INIT: 'Ищу…', SLEEP: 'Спит', SILENT: 'Молчит', LOST: 'Обрыв', WRONG_CAR: 'Tesla?', UNSAFE: 'Стоп', WEAK: 'Адаптер' })[L.s.phase] || 'Меню';
+L.status = () => tr(L.s.demo ? 'Демо' : ({ LIVE: 'Связь', IDLE: 'Меню', CONNECTING: 'Ищу…', INIT: 'Ищу…', SLEEP: 'Спит', SILENT: 'Молчит', LOST: 'Обрыв', WRONG_CAR: 'Tesla?', UNSAFE: 'Стоп', WEAK: 'Адаптер' })[L.s.phase] || 'Меню');
 L.good = () => L.s.phase === 'LIVE';
 L.setCar = id => { if (C('setCar', id) === false) return false; L.car = id; L.s = {}; v = p = null; pk = 0; if (B) L.since = JSON.parse(B.info()).since; return true };
 let tab = -1; L.tab = i => { if (i !== tab) { tab = i; C('setTab', i) } };
@@ -41,7 +41,7 @@ function run100(x) {
   }
   pv = x; pt = t;
 }
-L.toast = () => { const a = (performance.now() - shown) / 1000; return a < 4 ? { text: '0–100 за ' + done.toFixed(1) + ' с', o: Math.min(1, a * 4, (4 - a) * 2) } : null };
+L.toast = () => { const a = (performance.now() - shown) / 1000; return a < 4 ? { text: tr('0–100 за') + ' ' + done.toFixed(1) + ' ' + tr('с'), o: Math.min(1, a * 4, (4 - a) * 2) } : null };
 
 /* ---------- меню ---------- */
 const $ = (t, a = {}, ...k) => { const e = document.createElement(t); for (const n in a) n === 'on' ? e.addEventListener('click', a[n]) : e.setAttribute(n, a[n]); e.append(...k); return e };
@@ -52,16 +52,17 @@ document.head.append($('style', {}, css));
 let menu, text, list, line, rec, log;
 const fast = () => (L.s.v ?? 0) > 5 && !L.s.demo;
 function build() {
-  const b = (t, f, a = {}) => $('button', { type: 'button', ...a, on: () => { C('tap'); f() } }, t);
+  const b = (t, f, a = {}) => $('button', { type: 'button', ...a, on: () => { C('tap'); f() } }, tr(t));
   text = $('h2'); line = $('p'); list = $('div', { class: 'r' }); log = $('pre');
   rec = b('', () => { C('record', !L.s.rec) });
-  const own = (L.own || []).map(([t, f]) => { const e = b(t(), () => { f(); e.textContent = t() }); return e });
-  menu = $('div', { id: 'menu', role: 'dialog', 'aria-label': 'Меню' },
+  const own = (L.own || []).map(([t, f]) => { const e = b(t(), () => { f(); e.textContent = tr(t()) }); return e });
+  menu = $('div', { id: 'menu', role: 'dialog', 'aria-label': tr('Меню') },
     $('div', { class: 'r' }, text, b('Закрыть', L.close)), line,
-    $('p', {}, 'Адаптер'), list,
+    $('p', {}, tr('Адаптер')), list,
     $('div', { class: 'r' }, rec, b('Маркер', () => C('marker')), b('Отключить', () => C('disconnect')), b('Разбудить опрос', () => C('wake'))),
-    $('p', {}, 'Скин'), $('div', { class: 'r' }, ...[['amplifier', 'Усилитель'], ['horizon', 'Горизонт'], ['fighter', 'Истребитель']].map(([k, n]) => b(n, () => { if (k !== L.skin) C('skin', k) }, { 'aria-pressed': k === L.skin })), ...own),
-    $('details', {}, $('summary', {}, 'Журнал связи'), log));
+    $('p', {}, tr('Скин')), $('div', { class: 'r' }, ...[['amplifier', 'Усилитель'], ['horizon', 'Горизонт'], ['fighter', 'Истребитель']].map(([k, n]) => b(n, () => { if (k !== L.skin) C('skin', k) }, { 'aria-pressed': k === L.skin })), ...own),
+    $('p', {}, 'Язык · Sprache · Language'), $('div', { class: 'r' }, ...[['ru', 'Русский'], ['de', 'Deutsch'], ['en', 'English']].map(([k, n]) => $('button', { type: 'button', lang: k, 'aria-pressed': k === tr.code, on: () => { C('tap'); if (k !== tr.code) C('lang', k) } }, n))),
+    $('details', {}, $('summary', {}, tr('Журнал связи')), log));
   document.body.append(menu);
 }
 window.menuRefresh = () => {
@@ -69,20 +70,20 @@ window.menuRefresh = () => {
   list.replaceChildren();
   const b = (t, f, on) => $('button', { type: 'button', 'aria-pressed': on, on: () => { C('tap'); f(); setTimeout(menuRefresh, 300) } }, t);
   const ok = B ? JSON.parse(B.info()).allowed : true, d = B ? JSON.parse(B.devices()) : [{ name: 'vLinker', addr: '1', sel: true }, { name: 'OBDII', addr: '2' }];
-  if (!ok) list.append(b('Разрешить Bluetooth', () => C('ask'), true));
+  if (!ok) list.append(b(tr('Разрешить Bluetooth'), () => C('ask'), true));
   for (const x of d) list.append(b(x.name, () => C('connect', x.addr), !!x.sel && !L.s.demo));
-  if (ok && !d.length) list.append($('p', {}, 'Нет спаренных устройств. Включите Bluetooth и спарьте адаптер в настройках телефона.'));
-  list.append(b('Демо', () => C('demo'), !!L.s.demo));
+  if (ok && !d.length) list.append($('p', {}, tr('Нет спаренных устройств. Включите Bluetooth и спарьте адаптер в настройках телефона.')));
+  list.append(b(tr('Демо'), () => C('demo'), !!L.s.demo));
 };
 L.open = () => { if (fast()) { C('marker'); return } if (!menu) build(); menuRefresh(); menu.classList.add('on'); tick() };
 L.close = () => menu.classList.remove('on');
 function tick() {
   if (!menu.classList.contains('on')) return;
   if (fast()) { L.close(); return }
-  const s = L.s; text.textContent = s.text || 'Выберите адаптер';
-  line.textContent = [s.demo ? 'Демо: данные не с машины' : s.adapter, s.volt != null && s.volt.toFixed(1) + ' В', s.rate && s.rate + ' кадров/с', s.loss != null && 'потери ' + s.loss.toFixed(1) + ' %', s.over && 'переполнений ' + s.over, s.phase === 'LIVE' && s.car === 'tesla' && !s.fast && 'простой адаптер: часть данных обновляется реже'].filter(Boolean).join(' · ');
-  rec.textContent = s.rec ? 'Запись идёт' : 'Записывать лог'; rec.setAttribute('aria-pressed', !!s.rec); rec.disabled = !!s.demo;
-  if (menu.querySelector('details').open) log.textContent = C('journal') || '';
+  const s = L.s; text.textContent = tr(s.text || 'Выберите адаптер');
+  line.textContent = [s.demo ? tr('Демо: данные не с машины') : s.adapter, s.volt != null && s.volt.toFixed(1) + ' ' + tr('В'), s.rate && s.rate + ' ' + tr('кадров/с'), s.loss != null && tr('потери') + ' ' + s.loss.toFixed(1) + ' %', s.over && tr('переполнений') + ' ' + s.over, s.phase === 'LIVE' && s.car === 'tesla' && !s.fast && tr('простой адаптер: часть данных обновляется реже')].filter(Boolean).join(' · ');
+  rec.textContent = tr(s.rec ? 'Запись идёт' : 'Записывать лог'); rec.setAttribute('aria-pressed', !!s.rec); rec.disabled = !!s.demo;
+  if (menu.querySelector('details').open) log.textContent = tr.log(C('journal') || '');
   setTimeout(tick, 250);
 }
 })();

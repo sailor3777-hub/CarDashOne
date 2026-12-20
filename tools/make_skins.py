@@ -25,9 +25,12 @@ class S:
 ''' + menu)
         s.r('<body>', '<body class="full">')
         s.r('</style></head>', 'main>nav{display:none!important}\n</style></head>')
-        s.r('</main><script>{', '</main><script src="live.js"></script><script>{\nLIVE.skin="%s";' % skin)
+        s.r('</main><script>{', '</main><script src="lang.js"></script><script src="live.js"></script><script>{\nLIVE.skin="%s";tr.dom(document.getElementById("list"));' % skin)
         s.r("const since=()=>'19.12';", "const since=()=>LIVE.since;")
         s.r("let run=!still&&!Q.has('t')", "let run=true")
+        s.r("<span>${c.m}</span>", "<span>${tr(c.m)}</span>"); s.r("'Выбор машины'", "tr('Выбор машины')")
+        if skin != 'horizon':                                          # все надписи на холсте идут через txt
+            s.x(r"function txt\(c,s,x,y,z,col,al='center',(glow=0,)?w=\d+\)\{", re.search(r"function txt\([^)]*\)\{", s.t)[0] + "s=tr(s);")
     def save(s):
         assert 'http' not in re.sub(r'http://www\.w3\.org', '', s.t), s.n + ': осталась внешняя ссылка'
         OUT.mkdir(parents=True, exist_ok=True); (OUT / s.n).write_text(s.t, 'utf-8', newline='\n')
@@ -48,7 +51,7 @@ a.r("num(c,v.toFixed(i<2||t[3]<=60?DT:0),3", "num(c,LIVE.num(v,(i<2||t[3]<=60)&&
 a.x(r"function csim\(t\)\{.*?tc<CA\.cool\?1:2\}\}", """function csim(){const s=LIVE.view();return{...s,...cells4(s),on:s.charging,raw:s.soc??0,p:s.kw,bms:LIVE.num(s.bms,1,3),ein:LIVE.num(s.ein,1,3),ebat:LIVE.num(s.ebat,1,3),m:s.mode??-1}}""")
 a.r("const s=csim(t),n=Math.floor(s.soc/100*N),lim=Math.round(LIM/100*N),run=n+", "const s=csim(),n=Math.round(s.raw/100*N),lim=N,run=!s.on?-1:n+")
 a.r("mark(c,bx(lim));", "")
-a.r("num(c,s.p.toFixed(0),3,vx", "num(c,LIVE.num(s.p,0,3),3,vx")
+a.r("num(c,s.p.toFixed(s.p<99.95?1:0),3,KX", "num(c,LIVE.num(s.p,1,3),3,KX")
 a.r("num(c,s.soc.toFixed(0),4,px", "num(c,s.soc,4,px")
 # статистика: число знаков после точки и разрядов — из макета, значения — живые
 a.r("live(c){OD.forEach(f=>num(c,f[1],f[3]", "live(c){const s=LIVE.view(),dp=f=>(f[1].split('.')[1]||'').length,val=(x,f)=>x==null?'-'.repeat(Math.min(3,f[3])):LIVE.num(x,dp(f),f[3]);OD.forEach((f,i)=>num(c,val(s.od?.[i],f),f[3]")
@@ -78,7 +81,7 @@ h.r("night=location.hash=='#night'", "night=localStorage.getItem('cc-mode')=='ni
 h.r("const flip=()=>{night=!night;", "const flip=()=>{night=!night;localStorage.setItem('cc-mode',night?'night':'day');")
 h.x(r"const pwr=t=>\{.*?\};", "const pwr=()=>LIVE.view().p;")
 h.x(r"const drive=t=>\{.*?,st,oil\}\};", "const drive=()=>{const s=LIVE.view();if(s.reg!=null)REG=clamp(s.reg,0,RS);return{...s,kw:s.hasP?Math.round(s.p):null,u:one(s.u),max:vol(s.max),min:vol(s.min),soc:s.soc==null?null:Math.round(s.soc),d:s.d,reg:s.reg==null?null:Math.round(s.reg),v:s.v==null?null:Math.round(s.v)}};\nconst one=x=>x==null?null:x.toFixed(1),vol=x=>x==null?null:x.toFixed(CA.dc);")
-h.x(r"chg=t=>\{.*?tc<CA\.cool\?1:2\}\};", "chg=()=>{const s=LIVE.view();return{...s,raw:s.soc??0,soc:s.soc==null?null:Math.floor(s.soc),kw:s.kw==null?null:Math.round(s.kw),max:vol(s.max),min:vol(s.min),u:one(s.u),ein:one(s.ein),ebat:one(s.ebat),bms:one(s.bms),m:s.mode??-1}};")
+h.x(r"chg=t=>\{.*?tc<CA\.cool\?1:2\}\};", "chg=()=>{const s=LIVE.view();return{...s,raw:s.soc??0,soc:s.soc==null?null:Math.floor(s.soc),kw:s.kw==null?null:s.kw.toFixed(s.kw<99.95?1:0),max:vol(s.max),min:vol(s.min),u:one(s.u),ein:one(s.ein),ebat:one(s.ebat),bms:one(s.bms),m:s.mode??-1}};")
 h.r("const k=e.dataset.k,v=", "const k=e.dataset.k,v=s[k]==null?'—':")
 h.r("fx0(p,e,spd(t))", "fx0(p,e,LIVE.view().v??0)")
 h.r("clamp(s[r.dataset.t]/TK[i][2],0,1)", "clamp((s[r.dataset.t]??0)/TK[i][2],0,1)")
@@ -94,6 +97,11 @@ h.r("T100=1.5+ +T100s();", "")
 h.r("const a=time%45-T100;toast.style.opacity=a>0&&a<4?Math.min(1,a*4,(4-a)*2):0}", "const a=LIVE.toast();toast.style.opacity=a?a.o:0;if(a&&toast.textContent!=a.text)toast.textContent=a.text}")
 # предел зарядки пока неизвестен, поэтому метки нет
 h.x(r'<rect x="\$\{BX\+BW\*LIM/100-2\.5\}".*?\$\{lab\(\'Лимит 80 %\'.*?\)\}\n', '\n')
+# надписи собраны строкой, переводим готовую разметку
+h.x(r"svg\(2,'Статистика',mk3\(\)\)", "svg(2,'Статистика',mk3());tr.dom(list)")
+h.r('Машина ${CA.t}, выбрать другую', 'Машина: ${CA.t}, выбрать другую')
+h.r("const t=night?'День':'Ночь'", "const t=tr(night?'День':'Ночь')")
+h.r("val('u',122,282", "val('u',tr.code=='ru'?122:134,282")
 # статистика
 h.r("function fx2(now){if(!t3)return;", """function live2(){const s=LIVE.view(),q=s.stats||[],z=q[0]||[],od=s.od||[],en=CA.en.map(i=>z[i]),tot=CA.tot.map(i=>z[i]);
   const vals=[od[0],od[1],...tot,...en,...[q[1],q[2],q[3]].flatMap(g=>g||[null,null,null,null,null])];
@@ -116,4 +124,9 @@ h.save()
 f = S('fighter.html')
 f.common('fighter', ':root{--menu:#1B2626f7;--menut:#EDEBDD}body.night{--menu:#0d0504f7;--menut:#E87456}\n')
 f.save()
+# каждая надпись меню и состояния связи обязана быть в словаре
+D = (OUT / 'lang.js').read_text('utf-8')
+for src in re.findall(r'[A-Z_]+\("([^"]*[а-я][^"]*)"\)', (R / 'core/src/main/kotlin/carboncan/core/Sessions.kt').read_text('utf-8')) + re.findall(r"tr\('([^']+)'\)|[A-Z]+: '([^']*[а-я…][^']*)'", (OUT / 'live.js').read_text('utf-8')):
+    k = src if isinstance(src, str) else src[0] or src[1]
+    assert f"'{k}': [" in D, 'нет перевода: ' + k
 print('готово:', *(f'{p.name} {p.stat().st_size}' for p in sorted(OUT.glob('*.html'))))

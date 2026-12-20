@@ -34,8 +34,8 @@ main>nav{display:none!important}
 <p>Третий скин, по приборной доске Су-27. Машина выбирается слева внизу: Tesla, Hyundai, VW, BYD, Denza или Ford. Листайте пальцем, стрелками или нажимайте клавиши внизу. Тумблер справа включает красный ночной подсвет. Все цифры смоделированы, они не с машины.</p>
 <nav id="nav"><button id="car">Машина: Tesla</button><button id="mode">Ночь</button><button id="pause">Пауза</button><button id="big">На весь экран</button><button id="exit">Закрыть</button></nav>
 <div id="list"><canvas role="img" aria-label="Вкладка Спидометр"></canvas><canvas role="img" aria-label="Вкладка Зарядка"></canvas><canvas role="img" aria-label="Вкладка Статистика"></canvas></div><div id="store" hidden></div>
-</main><script src="live.js"></script><script>{
-LIVE.skin="fighter";
+</main><script src="lang.js"></script><script src="live.js"></script><script>{
+LIVE.skin="fighter";tr.dom(document.getElementById("list"));
 const W=1600,H=720,PI=Math.PI,Z=.3,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),LV=window.LIVE;
 const FONT='"Roboto Condensed",sans-serif-condensed,"Arial Narrow",sans-serif',$=i=>document.getElementById(i);
 const P={day:{mark:'#EFECDD',lab:'#F6F4E8',needle:'#F7F3E3',drum:'#F4F0E0',reg:'#4CC493',warn:'#EDB430',crit:'#E5402F',on:'#8FE0A8',flag:'#E2702B',dial:['#232526','#101112'],ink:'#131515'},
@@ -82,8 +82,8 @@ CARS.tang=kin('662.2',{m:'Tang 2022',demo:[150,200,400,380,2600,200,0,170],kwh:1
 CARS.n7=kin('556.1',{n:'DENZA',t:'Denza',m:'N7 2024',demo:[150,200,400,390,2440,168,0,150],kwh:.91,kw:s=>s<50?150:150-(s-50)*2.4});
 CARS.ford={...CARS.id4,n:'FORD',t:'Ford',m:'Explorer EV',demo:[110,120,250,250,2391,96,1,135],kw:s=>s<30?135:135-(s-30)*1.6};
 /* выбор машины: общий для обоих скинов */
-const pick=document.createElement('div');pick.id='cars';pick.setAttribute('role','dialog');pick.setAttribute('aria-label','Выбор машины');
-pick.innerHTML=Object.entries(CARS).map(([id,c])=>`<button data-pick="${id}"><b>${c.t}</b><span>${c.m}</span></button>`).join('');
+const pick=document.createElement('div');pick.id='cars';pick.setAttribute('role','dialog');pick.setAttribute('aria-label',tr('Выбор машины'));
+pick.innerHTML=Object.entries(CARS).map(([id,c])=>`<button data-pick="${id}"><b>${c.t}</b><span>${tr(c.m)}</span></button>`).join('');
 document.body.append(pick);
 const openCars=()=>{for(const b of pick.children)b.setAttribute('aria-pressed',b.dataset.pick==car);pick.classList.add('on');pick.querySelector('[aria-pressed=true]').focus({preventScroll:true})},shutCars=()=>pick.classList.remove('on');
 pick.addEventListener('click',e=>{const b=e.target.closest('[data-pick]');shutCars();if(b&&b.dataset.pick!=car)setCar(b.dataset.pick)});
@@ -114,7 +114,7 @@ const cnv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;
 const RUB=(()=>{const b=cnv(NS,NS),c=b.getContext('2d'),d=c.createImageData(NS,NS);for(let i=0;i<NS*NS;i++){const w=NB[i]*.75+NA[(i+90001)%(NS*NS)]*.45;d.data[i*4+3]=clamp((w-.735)*2600,0,105)}c.putImageData(d,0,0);return b})();
 const rr=(c,x,y,w,h,r)=>{c.beginPath();c.roundRect(x,y,w,h,r)},lin=(c,a,b,...s)=>{const g=c.createLinearGradient(0,a,0,b);s.forEach((k,i)=>g.addColorStop(i/(s.length-1),k));return g};
 const rad=(c,x,y,r0,r1,...s)=>{const g=c.createRadialGradient(x,y,r0,x,y,r1);s.forEach((k,i)=>g.addColorStop(i/(s.length-1),k));return g};
-function txt(c,s,x,y,z,col,al='center',w=700){c.font=`${w} ${z}px ${FONT}`;c.textAlign=al;c.fillStyle=col;c.fillText(s,x,y)}
+function txt(c,s,x,y,z,col,al='center',w=700){s=tr(s);c.font=`${w} ${z}px ${FONT}`;c.textAlign=al;c.fillStyle=col;c.fillText(s,x,y)}
 /* неровная царапина: светлый металл и тень рядом */
 function scratch(c,x,y,a,len,r,al){const n=4+len/16|0;let px=x,py=y,q=a;const pts=[[x,y]];for(let i=0;i<n;i++){q+=(r()-.5)*.1;px+=Math.cos(q)*len/n;py+=Math.sin(q)*len/n;pts.push([px,py])}
   for(const[o,col,w]of[[1.1,`rgba(16,28,28,${al*.6})`,1.3],[0,`rgba(214,222,214,${al})`,.6+r()*.9]]){c.beginPath();pts.forEach(p=>c.lineTo(p[0]+o,p[1]+o));c.strokeStyle=col;c.lineWidth=w;c.lineCap='round';c.stroke()}}
@@ -244,7 +244,7 @@ function bottomLive(c,i){const now=performance.now(),[x,y,w,h]=KEY,hit=now<kflas
   const d=mode=='day'?-1:1,Tx=SWB[0]+120,Ty=671;c.save();c.translate(Tx,Ty);c.rotate(d*1.15);c.fillStyle='#0007';rr(c,-7,-31,20,40,9);c.fill();c.fillStyle=(()=>{const g=c.createLinearGradient(-9,0,9,0);const n=mode=='night';g.addColorStop(0,n?'#4a1a12':'#8b918c');g.addColorStop(.35,n?'#b4513a':'#f3f5ef');g.addColorStop(1,n?'#2a0d08':'#555b57');return g})();rr(c,-6,-28,12,34,5);c.fill();rr(c,-9,-40,18,20,8);c.fill();c.restore()}
 
 /* ---------- вкладки ---------- */
-const PDR=[LFT[0]-72,LFT[1]+66,36,58],VDR=[BIG[0]-120,BIG[1]+72,80,116];
+const PDR=[LFT[0]-72,LFT[1]+66,36,58],VDR=[BIG[0]-120,BIG[1]+72,80,116],KDR=[BIG[0]-ww(4,1,55)/2,BIG[1]+80,55,96];
 const corner=(c,[x,y,r])=>{const q=(r+(r>200?36:31))*.7071;for(const[a,b]of[[-1,-1],[1,-1],[-1,1],[1,1]])screw(c,x+a*q,y+b*q,r>200?10:8)};
 const plScrews=(c,i)=>LAY[i].pl.slice(0,i==2?1:-1).forEach(([x,y,w,h])=>{if(w>200)for(const[a,b]of[[16,16],[w-16,16],[16,h-16],[w-16,h-16]])screw(c,x+a,y+b,8)});
 const LN=[['РЕКУП.','reg'],['ФОРСАЖ','crit'],['ОСТАТОК','warn'],['ПЕРЕГРЕВ','crit']],CN=[['HEATING','warn'],['CONDITIONING','on'],['COOLING','reg'],['ЗАРЯДКА','on']];
@@ -263,13 +263,13 @@ const speed={back(c){plScrews(c,0);bezel(c,...BIG,1);bezel(c,...LFT,1);corner(c,
 /* предел рекуперации приходит с машины: дуга перерисовывается, когда он заметно изменился */
 let regDirty=0;const regCheck=v=>{const q=clamp(Math.round(v/5)*5,0,RS);if(LV&&Math.abs(q-REG)>=5){REG=q;regDirty=1}};
 const KM=()=>[100,150,200,250,300].find(v=>v>=KWP*1.05);
-const charge={back(c){plScrews(c,1);bezel(c,...BIG,1);bezel(c,...LFT,1);corner(c,BIG);tempBack(c,1);drumBack(c,3,0,...VDR);drumBack(c,3,0,PDR[0]+18,...PDR.slice(1));WIN[1].forEach(f=>win(c,f));CN.forEach((l,k)=>{if(k>2||CA.lamps.includes(k))lamp(c,LAMP[k],l[0],C[l[1]],0,1)})},
+const charge={back(c){plScrews(c,1);bezel(c,...BIG,1);bezel(c,...LFT,1);corner(c,BIG);tempBack(c,1);drumBack(c,4,1,...KDR);drumBack(c,3,0,PDR[0]+18,...PDR.slice(1));WIN[1].forEach(f=>win(c,f));CN.forEach((l,k)=>{if(k>2||CA.lamps.includes(k))lamp(c,LAMP[k],l[0],C[l[1]],0,1)})},
  marks(c){const m=KM();dialRound(c,BIG,m,m>150?20:10,m>150?4:2,38,'ЗАРЯДКА','кВт');const[x,y,r]=LFT;arc(c,x,y,r-8,0,.1,9,C.crit);arc(c,x,y,r-8,.1,.2,9,C.warn);dialRound(c,LFT,100,10,2,25);txt(c,'ЗАРЯД',x,y-58,23,C.mark);txt(c,'%',x,y+150,26,C.mark);
   tempMarks(c,1);WIN[1].forEach(f=>lab(c,f[1],f[4]-6,f[5]-18,f[1].length>15?20:22,'left'))},
- front(c){drumFront(c,3,0,...VDR);drumFront(c,3,0,PDR[0]+18,...PDR.slice(1));WIN[1].forEach(f=>winF(c,f));glass(c,...BIG,8);glass(c,...LFT,9);TEMP[1].forEach((g,k)=>glass(c,...g,k+10))},
+ front(c){drumFront(c,4,1,...KDR);drumFront(c,3,0,PDR[0]+18,...PDR.slice(1));WIN[1].forEach(f=>winF(c,f));glass(c,...BIG,8);glass(c,...LFT,9);TEMP[1].forEach((g,k)=>glass(c,...g,k+10))},
  live(c,t){const s=state(1,t),kw=s.kw??null,[x,y,r]=LFT,[X,Y,q]=BIG;CN.forEach((l,k)=>{if(k>2?s.charging:CA.lamps.includes(k)&&s.mode===k)lamp(c,LAMP[k],l[0],C[l[1]],1)});
   WIN[1].forEach(f=>drum(c,s[f[0]],f[2],f[3],...f.slice(4),f[0]=='ebat'?C.reg:C.drum));tempLive(c,1,s);drum(c,s.soc==null?null:Math.floor(s.soc),3,0,PDR[0]+18,...PDR.slice(1));needle(c,x,y,s.soc==null?null:s.soc/100,r*.84,11);if(s.soc==null)flag(c,x,y-30,70);
-  drum(c,kw==null?null:Math.round(kw),3,0,...VDR);needle(c,X,Y,kw==null?null:kw/KM(),q*.86,16);if(kw==null)flag(c,X,Y-46,104)}};
+  drum(c,kw,4,1,...KDR);needle(c,X,Y,kw==null?null:kw/KM(),q*.86,16);if(kw==null)flag(c,X,Y-46,104)}};
 const stats={back(c){plScrews(c,2);OWIN.forEach(f=>win(c,f));
   SP.forEach(p=>{const[x,y,w,h]=[p[0]+12,p[1]+12,p[2]-24,p[3]-24];c.save();c.shadowColor='#000a';c.shadowBlur=10*SC;c.shadowOffsetY=4*SC;rr(c,x,y,w,h,6);c.fillStyle='#1b1d1d';c.fill();c.restore();rr(c,x,y,w,h,6);c.fillStyle=lin(c,y,y+h,'#2c2f2f','#1d2020','#171919');c.fill();c.save();c.clip();
     for(let k=0;k<26;k++)scratch(c,x+sr()*w,y+sr()*h,sr()*PI,10+sr()**2*90,sr,.06+sr()*.16);for(let k=0;k<90;k++){c.fillStyle=`rgba(186,192,184,${.2+sr()*.5})`;const e=sr();e<.5?c.fillRect(x+sr()*w,sr()<.5?y:y+h-2,3+sr()**2*26,2):c.fillRect(sr()<.5?x:x+w-2,y+sr()*h,2,3+sr()**2*26)}c.restore();for(const[a,b]of[[15,15],[w-15,15],[15,h-15],[w-15,h-15]])screw(c,x+a,y+b,7)});

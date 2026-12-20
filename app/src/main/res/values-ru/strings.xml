@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Carbon CAN</string>
+    <string name="channel">Связь с машиной</string>
+    <string name="note_title">Carbon CAN</string>
+    <string name="no_bluetooth">Bluetooth выключен или недоступен</string>
+    <string name="need_permission">Без доступа к Bluetooth адаптер не подключить</string>
+    <string name="low_space">Мало места: запись не начата</string>
+</resources>
