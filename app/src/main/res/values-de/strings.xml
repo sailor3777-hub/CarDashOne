@@ -1,7 +1,7 @@
 <resources>
-    <string name="app_name">Carbon CAN</string>
+    <string name="app_name">CarDashOne</string>
     <string name="channel">Verbindung zum Auto</string>
-    <string name="note_title">Carbon CAN</string>
+    <string name="note_title">CarDashOne</string>
     <string name="no_bluetooth">Bluetooth ist aus oder nicht verfügbar</string>
     <string name="need_permission">Ohne Bluetooth-Zugriff kann der Adapter nicht verbunden werden</string>
     <string name="low_space">Zu wenig Speicher: Aufnahme nicht gestartet</string>

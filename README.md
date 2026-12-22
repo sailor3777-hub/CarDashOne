@@ -1,4 +1,4 @@
-# Carbon CAN
+# CarDashOne
 
 Монитор для Android: Tesla Model 3/Y, Hyundai Kona Elektro 64 кВт·ч, VW ID.4, BYD Song Plus, BYD Tang EV 2022, Denza N7 2024, Ford Explorer EV, Zeekr 009, 8X и 9X (у BYD, Denza, Ford и Zeekr профили пробные). Полное задание — [TZ.md](TZ.md).
 
