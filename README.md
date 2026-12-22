@@ -7,10 +7,10 @@
 ## Установить на телефон
 
 1. На телефоне: «Для разработчиков» → «Отладка по USB». Подключить кабелем, подтвердить запрос.
-2. В PowerShell:
+2. В PowerShell (в имени файла — номер версии):
 
 ```powershell
-adb install -r app\build\outputs\apk\debug\app-debug.apk
+adb install -r app\build\outputs\apk\debug\CarDashOne0.6.2.apk
 ```
 
 3. Спарить адаптер в настройках Bluetooth (PIN обычно `1234` или `0000`).

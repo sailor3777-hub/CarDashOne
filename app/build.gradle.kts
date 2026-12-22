@@ -7,4 +7,6 @@ android {
     buildTypes { release { isMinifyEnabled = false } }
     lint { abortOnError = true; checkReleaseBuilds = false }
 }
+// имя файла: CarDashOne<версия>.apk
+androidComponents { onVariants { v -> v.outputs.forEach { it.outputFileName.set(it.versionName.map { n -> "CarDashOne$n.apk" }) } } }
 dependencies { implementation(project(":core")) }
