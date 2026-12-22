@@ -203,7 +203,7 @@ function carSwitch(c){const[x,w]=CB,y=BT[1],h=BT[3],hit=performance.now()<cflash
   rr(c,x+3,y+3,w-6,h-6,6);c.strokeStyle=col;c.lineWidth=2.4;c.shadowColor=col;c.shadowBlur=16*SC;c.stroke();c.beginPath();c.arc(x+26,Y,6,0,7);c.fillStyle=col;c.fill();c.beginPath();c.moveTo(X-9,Y-5);c.lineTo(X,Y+5);c.lineTo(X+9,Y-5);c.lineWidth=3;c.stroke();c.shadowBlur=0;txt(c,CA.n,x+46,y+40,28,col,'left',12*SC,700);const q=c.measureText(CA.n).width;txt(c,CA.m,x+58+q,y+40,24,mode=='night'?C.leg:'#c9ced3','left');c.restore()}
 function tag(c){const on=LIVE.good(),col=on?C.led:C.warn;c.beginPath();c.arc(402,684,7,0,7);c.fillStyle=col;c.shadowColor=col;c.shadowBlur=14*SC;c.fill();c.shadowBlur=0;txt(c,LIVE.status(),420,693,28,C.on,'left')}
 const tone=k=>k=='r'?[C.reg,C.hotr]:k=='w'?[C.warn,C.hotw]:k=='c'?[C.crit,C.hotc]:[C.lit,C.hot],lv=p=>p<-.5?'r':p>PMAX*.83?'c':p>PMAX*.63?'w':'';
-function cell(c,x,y,w,h,k,on){if(bad(x))on=GS.scr?gseed(x*.13+y)>.5:GS.sweep===undefined||x/W<=GS.sweep;const[a,b]=tone(k);if(!on){c.fillStyle=C.off;c.fillRect(x,y,w,h);return}c.shadowColor=a;c.shadowBlur=13*SC;c.fillStyle=a;c.fillRect(x,y,w,h);c.shadowBlur=0;c.fillStyle=b+'cc';if(h>w)for(let i=0;i<3;i++)c.fillRect(x+w*(.2+i*.26),y+2,1.5,h-4);else c.fillRect(x+3,y+h*.4,w-6,1.6)}
+function cell(c,x,y,w,h,k,on,sure){if(!sure&&bad(x))on=GS.scr?gseed(x*.13+y)>.5:GS.sweep===undefined||x/W<=GS.sweep;const[a,b]=tone(k);if(!on){c.fillStyle=C.off;c.fillRect(x,y,w,h);return}c.shadowColor=a;c.shadowBlur=13*SC;c.fillStyle=a;c.fillRect(x,y,w,h);c.shadowBlur=0;c.fillStyle=b+'cc';if(h>w)for(let i=0;i<3;i++)c.fillRect(x+w*(.2+i*.26),y+2,1.5,h-4);else c.fillRect(x+3,y+h*.4,w-6,1.6)}
 const mark=(c,x)=>{c.fillStyle=C.hot;c.shadowColor=C.lit;c.shadowBlur=12*SC;c.fillRect(x-4.5,56,3,52);c.shadowBlur=0};
 const STRIP=[[72,54,1456,56,3.4]],KX=vx-VH*.08,bigM=kw=>[0,1,2].map(i=>[(kw?KX+(i>1?VH*.16:0):vx)+i*pitch(VH)-13,gy+12,pitch(VH)-4,VH+40,5]).concat([[px-12,gy+303,width(4,PH)+24,PH+18]]);
 const bars=(c,s,n,bot)=>T.forEach((t,i)=>{const v=s[t[0]],x=tx(i),f=v/t[3]*n;for(let j=0;j<n;j++){const r=j/n;cell(c,x-30,bot-j*10.3,60,6.5,r>.88?'c':r>.73?'w':'',j<f)}num(c,LIVE.num(v,(i<2||t[3]<=60)&&!(v<=-10)?DT:0,3),3,x-width(3,34)/2-(i<2||t[3]<=60?4:0),bot+27,34,...tone(''))});
@@ -215,10 +215,10 @@ const speed={back(c){base(c,P3,B,0);
   T.forEach((t,i)=>{L(c,t[3]+'°',tx(i),gy+34,24);L(c,t[1],tx(i),gy+340,26);if(t[2])L(c,t[2],tx(i),gy+366,26)})},
  front(c){bulbFront(c,...B[0],STRIP,[.3,.62]);bulbFront(c,...B[1],F.map((f,i)=>fMesh(f,fx(i),fy(i),DH)),[.2,.5,.82]);bulbFront(c,...B[2],bigM(),[.14,.28,.42,.56,.86]);
   bulbFront(c,...B[3],T.map((t,i)=>[tx(i)-42,gy+42,84,220,3.4]).concat(T.map((t,i)=>[tx(i)-47,gy+268,94,48])),[.2,.42,.64])},
- live(c,t){const s=sim(t),e=pos(s.p)*N,l=pos(-REG)*N,pk=s.pk>3?Math.round(pos(s.pk)*N)-1:-1;
-  for(let i=0;i<N;i++){const k=i<zi?'r':i>66?'c':i>60?'w':'',on=s.p<0?i<zi&&i>=e:i>=zi&&i<e;if(i<l-.5){c.fillStyle=C.leg+'66';c.fillRect(bx(i)+5,78,4,4);continue}cell(c,bx(i),60,14,44,k,on||i==pk)}mark(c,bx(zi));
+ live(c,t){const s=sim(t),r=Math.round(s.p),e=pos(r)*N,l=pos(-REG)*N,pk=r>0&&s.pk>3?Math.round(pos(s.pk)*N)-1:-1;
+  for(let i=0;i<N;i++){const k=i<zi?'r':i>66?'c':i>60?'w':'',on=r<0?i<zi&&i>=Math.min(e,zi-1):r>0&&i>=zi&&i<Math.max(e,zi+1);if(i<l-.5){c.fillStyle=C.leg+'66';c.fillRect(bx(i)+5,78,4,4);continue}cell(c,bx(i),60,14,44,k,on||i==pk,1)}mark(c,bx(zi));
   F.forEach((f,i)=>num(c,s[f[0]],f[3],fx(i),fy(i),DH,...tone(f[0]=='reg'?'r':'')));num(c,LIVE.num(s.v,0,3),3,vx,gy+32,VH,...tone(''));
-  const r=Math.round(s.p);num(c,s.hasP?(r<0?'-':'')+Math.abs(r):'----',4,px,gy+312,PH,...tone(lv(s.p)));bars(c,s,20,gy+248)}};
+  num(c,s.hasP?(r<0?'-':'')+Math.abs(r):'----',4,px,gy+312,PH,...tone(lv(s.p)));bars(c,s,20,gy+248)}};
 
 /* ---------- зарядка: быстрая сессия 12 → 80 %, сжатая в 45 секунд ---------- */
 let FC=[['max','Ячейка макс','В',4,1],['min','Ячейка мин','В',4,1],['d','Дельта','мВ',3],['u','Пак','В',4,1],['ein','От зарядки','кВт·ч',3,1],['ebat','В батарею','кВт·ч',3,1]];
@@ -257,7 +257,7 @@ function layer(cv,f){const b=document.createElement('canvas');b.width=cv.width;b
 const drop=i=>{if(lay[i])lay[i].forEach(b=>b.remove());lay[i]=0};
 function draw(i){const cv=cs[i],w=want(cv),c=cv.getContext('2d');if(!w)return;if(cv.width!=w||!lay[i]){drop(i);cv.width=w;cv.height=Math.round(w*H/W);if(SC!=w/W){SC=w/W;cache={}}lay[i]=[layer(cv,S[i].back),layer(cv,S[i].front)]}
   if('lang'in c)c.lang='ru';c.setTransform(1,0,0,1,0,0);c.drawImage(lay[i][0],0,0);c.scale(SC,SC);const u=still||Q.has('t')?1:clamp((performance.now()-warm0)/700,0,1);c.globalAlpha=(.25+.75*u*u)*(GS?GS.a:1);S[i].live(c,time);c.globalAlpha=1;c.setTransform(1,0,0,1,0,0);c.drawImage(lay[i][1],0,0);c.scale(SC,SC);button(c);carSwitch(c);tag(c);if(GS&&(GS.tear||GS.shake))tear(c,i)}
-/* ---------- сбои дисплея: скорость и мощность крупными цифрами всегда верны ---------- */
+/* ---------- сбои дисплея: скорость, мощность цифрами и шкала мощности всегда верны ---------- */
 let G=null,GS=null,gOn=1,nextG=0,lastK=-1;try{gOn=localStorage.getItem('cc-glitch')!=='0'?1:0}catch{}
 const GD=[2.3,2.7,2.8,2.5],gseed=i=>{const t=Math.floor((GS?GS.t:0)*7),x=Math.sin(i*127.1+t*311.7)*43758.5;return x-Math.floor(x)};
 const plan=()=>nextG=performance.now()+18e4+Math.random()*42e4;
@@ -270,7 +270,7 @@ function gstep(){GS=null;if(G&&LIVE.busy()){G=null;plan()}if(!G)return;const k=G
   if(k==3){g.a=t<.5?.05:1;g.test=1;g.sweep=clamp((t-.5)/.9,0,1);g.rec=clamp((t-1.7)/.6,0,1)}}               /* перезагрузка с тестом сегментов */
 const bad=x=>GS&&(GS.scr||GS.test)&&x/W>=GS.rec;
 /* рвём картинку по строкам внутри стёкол */
-function tear(c,i){const bs=i==2?SB:B;if(GS.tear)bs.forEach((b,n)=>{const[x,y,w,h]=b,safe=i<2&&n==2,amp=(safe?9:58)*GS.tear;c.save();rr(c,x,y,w,h,13);c.clip();for(let j=0,Y=y;Y<y+h;j++){const H2=Math.min(y+h-Y,10+gseed(j+n*31)*38),d=gseed(j*3+n*17)>.45?(gseed(j*7+n)-.5)*2*amp:0;if(d)c.drawImage(cs[i],x*SC,Y*SC,w*SC,H2*SC,x+d,Y,w,H2);Y+=H2}
+function tear(c,i){const bs=i==2?SB:B;if(GS.tear)bs.forEach((b,n)=>{if(i==0&&n==0)return;const[x,y,w,h]=b,safe=i<2&&n==2,amp=(safe?9:58)*GS.tear;c.save();rr(c,x,y,w,h,13);c.clip();for(let j=0,Y=y;Y<y+h;j++){const H2=Math.min(y+h-Y,10+gseed(j+n*31)*38),d=gseed(j*3+n*17)>.45?(gseed(j*7+n)-.5)*2*amp:0;if(d)c.drawImage(cs[i],x*SC,Y*SC,w*SC,H2*SC,x+d,Y,w,H2);Y+=H2}
     if(!safe){const Y=y+(GS.t*.9%1)*h;c.fillStyle=C.lit+'22';c.fillRect(x,Y,w,26)}c.restore()});
   if(GS.shake>.02){const s=GS.shake*14;c.drawImage(cs[i],Math.sin(GS.t*62)*s,Math.cos(GS.t*71)*s*.7,W,H)}}
 const all=()=>{gstep();vis.forEach(draw)};

@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><title>CarDashOne: логотип</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Limelight&display=block">
+<style>body{margin:0;background:#030303}svg{display:block}</style></head><body><main id="m"></main><script>{
+const both = s => s + `<g transform="matrix(-1 0 0 1 512 0)">${s}</g>`;
+// Левая фара и противотуманка, правые получаются зеркально
+const V = [
+ ['10Б. Клинок', 'M50,138 C112,158 176,204 222,274 C184,250 150,240 116,236 C86,230 66,212 60,188 C84,206 118,216 156,224 C122,194 84,170 50,138Z', 'M78,304 L148,334 L138,346 L88,326Z']
+];
+let id = 0;
+const lamps = (l, f, n) => both(`<g fill="#ff1208"><path d="${l}" filter="url(#a${n})"/><path d="${l}" filter="url(#b${n})"/><path d="${f}" filter="url(#b${n})"/></g>
+ <path d="${l}" fill="url(#c${n})" stroke="#ff2a1a" stroke-width="3" stroke-linejoin="round"/><path d="${f}" fill="#ff5a48"/>`);
+const svg = (l, f, size, text) => { const n = ++id; return `<svg width="${size}" height="${size}" viewBox="${text ? '0 0 512 512' : '-24 -40 560 560'}" xmlns="http://www.w3.org/2000/svg"><defs>
+ ${[['a', 30], ['b', 9]].map(([k, d]) => `<filter id="${k}${n}" filterUnits="userSpaceOnUse" x="-120" y="-120" width="752" height="752"><feGaussianBlur stdDeviation="${d}"/></filter>`).join('')}
+ <linearGradient id="c${n}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff2414"/><stop offset=".55" stop-color="#ff7a66"/><stop offset="1" stop-color="#fff0ea"/></linearGradient></defs>
+ <rect x="-60" y="-60" width="632" height="632" fill="#030303"/>${lamps(l, f, n)}
+ ${text ? `<text x="256" y="436" text-anchor="middle" font-family="Limelight" font-size="60" fill="#ff2a1c">CarDashOne</text>` : ''}</svg>`; };
+document.getElementById('m').innerHTML = svg(V[0][1], V[0][2], 640, 1);
+const fit = () => document.querySelectorAll('text').forEach(t => { t.setAttribute('font-size', 60); t.setAttribute('font-size', 60 * 400 / t.getComputedTextLength()); });
+fit(); document.fonts.ready.then(fit); document.fonts.onloadingdone = fit;
+}</script></body></html>

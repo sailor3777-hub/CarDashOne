@@ -21,6 +21,7 @@ L.view = () => {
     last = now; const k = 1 - Math.exp(-dt / 80), ease = (a, b) => b == null ? null : a == null ? b : a + (b - a) * k;
     v = ease(v, s.v); p = ease(p, s.p);
     if (p != null && (p > pk || now - pkAt > 2500)) { pk = p; pkAt = now }
+    if (p == null || p < -.5) pk = 0;                          // пошла рекуперация: старый пик тяги убираем
   }
   return { ...s, v, p: p ?? 0, hasP: p != null, pk };
 };
