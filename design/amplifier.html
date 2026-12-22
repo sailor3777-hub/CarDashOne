@@ -107,6 +107,7 @@ const since=()=>'19.12';
 const cellsOf=(hi,lo)=>{const s=CA.step;if(!s)return{max:hi.toFixed(3),min:lo.toFixed(3),d:Math.round((hi-lo)*1000)};const h=Math.ceil(hi/s-1e-9)*s;return{max:h.toFixed(2),min:(h-s).toFixed(2),d:s*1000}};
 function carBase(){CA=CARS[car];[REG,RS,PMAX,PCAP,MASS,NC,DT,KWP]=CA.demo;K=CA.k;TICKS=CA.ticks}
 const chgKw=s=>CA.kw(s);
+const sg=p=>{const r=Math.round(p);return(r<0?'+':r>0?'-':'')+Math.abs(r)};                 /* на спидометре: в батарею — плюс, из батареи — минус */
 
 const spd=t=>{t=(t%45+45)%45;for(let i=1;i<K.length;i++)if(t<=K[i][0]){const a=K[i-1],b=K[i],u=(t-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*u*u*(3-2*u)}return 0};
 const pwr=t=>{const ms=spd(t)/3.6,a=(spd(t+.1)-spd(t-.1))/.72;return clamp((MASS*a*ms+.4*ms**3+190*ms)/1000/(a>0?.9:1.1)+.6,-REG,PCAP)};
@@ -149,12 +150,12 @@ function bulbFront(c,x,y,w,h,meshes,wires){meshes.forEach(m=>hex(c,...m));c.save
   const Y=y+h*.5;c.beginPath();c.ellipse(x+w+3,Y,6,13,0,-PI/2,PI/2);c.fillStyle=lin(c,Y-13,Y+13,'#dfe6ea88','#5E646A66','#16191b');c.fill()}
 
 /* семь сегментов из проволочек; спрайты кэшируются */
-const MAP={0:'1110111',1:'0010010',2:'1011101',3:'1011011',4:'0111010',5:'1101011',6:'1101111',7:'1010010',8:'1111111',9:'1111011','-':'0001000',E:'1101101',F:'1101100',H:'0111110',P:'1111100',L:'0100101',U:'0110111',' ':'0000000'};
+const MAP={0:'1110111',1:'0010010',2:'1011101',3:'1011011',4:'0111010',5:'1101011',6:'1101111',7:'1010010',8:'1111111',9:'1111011','-':'0001000','+':'00010001',E:'1101101',F:'1101100',H:'0111110',P:'1111100',L:'0100101',U:'0110111',' ':'0000000'};
 let cache={},SC=1;
-function segs(w,h,t){const g=t*.1,hz=Y=>({o:'h',x0:g,x1:w-g,y:Y}),vt=(X,a,b)=>({o:'v',x:X,y0:a+g,y1:b-g}),m=h/2;return[hz(0),vt(0,0,m),vt(w,0,m),hz(m),vt(0,m,h),vt(w,m,h),hz(h)]}
+function segs(w,h,t){const g=t*.1,hz=Y=>({o:'h',x0:g,x1:w-g,y:Y}),vt=(X,a,b)=>({o:'v',x:X,y0:a+g,y1:b-g}),m=h/2;return[hz(0),vt(0,0,m),vt(w,0,m),hz(m),vt(0,m,h),vt(w,m,h),hz(h)]}   /* у плюса есть восьмой сегмент */
 function digit(ch,h,col,hot){const key=ch+h+col;if(cache[key])return cache[key];
   const w=h*.5,t=h*(h>120?.135:.15),pad=h*.3+8,n=h>120?7:2,cv=document.createElement('canvas');cv.width=(w+2*pad+h*.1)*SC;cv.height=(h+2*pad)*SC;const c=cv.getContext('2d');c.scale(SC,SC);c.transform(1,0,-.09,1,pad+h*.09,pad);
-  segs(w,h,t).forEach((s,i)=>{const on=MAP[ch][i]=='1',H2=t/2,path=()=>{c.beginPath();(s.o=='h'?[[s.x0,s.y],[s.x0+H2,s.y-H2],[s.x1-H2,s.y-H2],[s.x1,s.y],[s.x1-H2,s.y+H2],[s.x0+H2,s.y+H2]]:[[s.x,s.y0],[s.x+H2,s.y0+H2],[s.x+H2,s.y1-H2],[s.x,s.y1],[s.x-H2,s.y1-H2],[s.x-H2,s.y0+H2]]).forEach(p=>c.lineTo(...p));c.closePath()};
+  segs(w,h,t).concat(ch=='+'?{o:'v',x:w/2,y0:h*.24,y1:h*.76}:[]).forEach((s,i)=>{const on=MAP[ch][i]=='1',H2=t/2,path=()=>{c.beginPath();(s.o=='h'?[[s.x0,s.y],[s.x0+H2,s.y-H2],[s.x1-H2,s.y-H2],[s.x1,s.y],[s.x1-H2,s.y+H2],[s.x0+H2,s.y+H2]]:[[s.x,s.y0],[s.x+H2,s.y0+H2],[s.x+H2,s.y1-H2],[s.x,s.y1],[s.x-H2,s.y1-H2],[s.x-H2,s.y0+H2]]).forEach(p=>c.lineTo(...p));c.closePath()};
     path();if(on){c.shadowColor=col;c.shadowBlur=h*.17*SC;c.fillStyle=col+(h>120?'50':'cc');c.fill();c.shadowBlur=0}else{c.fillStyle=C.off;c.fill()}
     /* проволочки вдоль сегмента */
     c.save();path();c.clip();for(let k=0;k<n;k++){const o=-H2+t*(k+.5)/n,j=n>3?Math.sin(k*9+i*5)*.6:0;c.beginPath();if(s.o=='h'){c.moveTo(s.x0,s.y+o);c.quadraticCurveTo((s.x0+s.x1)/2,s.y+o+j*2,s.x1,s.y+o)}else{c.moveTo(s.x+o,s.y0);c.quadraticCurveTo(s.x+o+j*2,(s.y0+s.y1)/2,s.x+o,s.y1)}
@@ -164,9 +165,9 @@ function digit(ch,h,col,hot){const key=ch+h+col;if(cache[key])return cache[key];
   return cache[key]={cv,pad,w:(w+2*pad+h*.1),h:h+2*pad}}
 const pitch=h=>h*.5*1.42;
 const width=(n,h)=>pitch(h)*(n-1)+h*.5;
-function num(c,s,n,x,y,h,col,hot,gap=-1){/* x — левый край поля из n разрядов; gap — после какого разряда всегда есть место под точку */
+function num(c,s,n,x,y,h,col,hot,gap=-1,sure){/* x — левый край поля из n разрядов; gap — после какого разряда всегда есть место под точку */
   const big=h>120,ga=c.globalAlpha;if(GS&&big)c.globalAlpha=Math.max(ga,.6);
-  if(!big&&bad(x))s=GS.scr?Array.from({length:n},(_,i)=>'0123456789EFHPLU-'[Math.floor(gseed(i+x+y)*17)]).join(''):GS.sweep!==undefined&&x/W>GS.sweep?'':'8'.repeat(n);
+  if(!big&&!sure&&bad(x))s=GS.scr?Array.from({length:n},(_,i)=>'0123456789EFHPLU-'[Math.floor(gseed(i+x+y)*17)]).join(''):GS.sweep!==undefined&&x/W>GS.sweep?'':'8'.repeat(n);
   const cells=[];for(const ch of s){if(ch=='.')cells[cells.length-1].dot=1;else cells.push({ch})}while(cells.length<n)cells.unshift({ch:' '});
   let ex=0;cells.forEach((q,i)=>{const X=x+i*pitch(h)+ex,d=digit(q.ch,h,col,hot);c.drawImage(d.cv,X-d.pad,y-d.pad,d.w,d.h);if(q.dot||i==gap)ex=h*.16;if(q.dot){c.beginPath();c.arc(X+h*.68,y+h*1.01,h*.065,0,7);c.fillStyle=hot;c.shadowColor=col;c.shadowBlur=10*SC;c.fill();c.shadowBlur=0}});c.globalAlpha=ga}
 
@@ -204,7 +205,7 @@ const bars=(c,s,n,bot)=>T.forEach((t,i)=>{const v=s[t[0]],x=tx(i),f=v/t[3]*n;for
 
 /* ---------- спидометр ---------- */
 const speed={back(c){base(c,P3,B,0);
-  TICKS.forEach(p=>L(c,p<0?'−'+-p:p,clamp(84+N*19.95*pos(p),96,1500),142,25));L(c,'Рекуп.',CA.rx,142,25);L(c,'кВт',CA.kwx,142,25);
+  TICKS.forEach(p=>L(c,Math.abs(p),clamp(84+N*19.95*pos(p),96,1500),142,25));L(c,'Рекуп.',CA.rx,142,25);L(c,'кВт',CA.kwx,142,25);
   F.forEach((f,i)=>fLab(c,f,fx(i),fy(i),DH,27));L(c,'км/ч',800,gy+293,32);L(c,'кВт',px+width(4,PH)+18,gy+312+PH,32,'left');
   T.forEach((t,i)=>{L(c,t[3]+'°',tx(i),gy+34,24);L(c,t[1],tx(i),gy+340,26);if(t[2])L(c,t[2],tx(i),gy+366,26)})},
  front(c){bulbFront(c,...B[0],STRIP,[.3,.62]);bulbFront(c,...B[1],F.map((f,i)=>fMesh(f,fx(i),fy(i),DH)),[.2,.5,.82]);bulbFront(c,...B[2],bigM(),[.14,.28,.42,.56,.86]);
@@ -212,7 +213,7 @@ const speed={back(c){base(c,P3,B,0);
  live(c,t){const s=sim(t),r=Math.round(s.p),e=pos(r)*N,l=pos(-REG)*N,pk=r>0&&s.pk>3?Math.round(pos(s.pk)*N)-1:-1;
   for(let i=0;i<N;i++){const k=i<zi?'r':i>66?'c':i>60?'w':'',on=r<0?i<zi&&i>=Math.min(e,zi-1):r>0&&i>=zi&&i<Math.max(e,zi+1);if(i<l-.5){c.fillStyle=C.leg+'66';c.fillRect(bx(i)+5,78,4,4);continue}cell(c,bx(i),60,14,44,k,on||i==pk,1)}mark(c,bx(zi));
   F.forEach((f,i)=>num(c,s[f[0]],f[3],fx(i),fy(i),DH,...tone(f[0]=='reg'?'r':'')));num(c,s.v.toFixed(0),3,vx,gy+32,VH,...tone(''));
-  num(c,(r<0?'-':'')+Math.abs(r),4,px,gy+312,PH,...tone(lv(s.p)));bars(c,s,20,gy+248)}};
+  num(c,sg(s.p),4,px,gy+312,PH,...tone(lv(s.p)),-1,1);bars(c,s,20,gy+248)}};
 
 /* ---------- зарядка: быстрая сессия 12 → 80 %, сжатая в 45 секунд ---------- */
 let FC=[['max','Ячейка макс','В',4,1],['min','Ячейка мин','В',4,1],['d','Дельта','мВ',3],['u','Пак','В',4,1],['ein','От зарядки','кВт·ч',3,1],['ebat','В батарею','кВт·ч',3,1]];
@@ -274,7 +275,7 @@ function flip(){PG=(PG+1)%pages();carData();drop(2);all()}
 function setCar(id,quiet){car=id;PG=0;carData();cs.forEach((_,i)=>drop(i));try{if(!quiet)localStorage.setItem('cc-car',id)}catch{}$('car').textContent='Машина: '+CA.t;if(!quiet){G=null;warm0=performance.now();cflash=warm0+180}all()}
 const go=(i,now)=>{cur=clamp(i,0,2);list.scrollTo({left:cur*list.clientWidth,behavior:now||still?'auto':'smooth'})};
 let sw=0,st;list.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(()=>{if(sw==list.clientWidth)cur=Math.round(list.scrollLeft/sw)},120)});
-const loop=t=>{if(run)time+=Math.min(.1,(t-last)/1000);last=t;if(gOn&&!still&&!G&&run&&performance.now()>nextG&&!(cur==0&&pwr(time)>150))glitch();if(!Q.has('t'))all();requestAnimationFrame(loop)};
+const loop=t=>{if(run)time+=Math.min(.1,(t-last)/1000);last=t;if(gOn&&!still&&!G&&run&&performance.now()>nextG&&!(cur==0&&spd(time)>=1))glitch();if(!Q.has('t'))all();requestAnimationFrame(loop)};
 const label=()=>$('pause').textContent=run?'Пауза':'Пуск';
 let tm;const show=()=>{$('nav').classList.add('on');clearTimeout(tm);tm=setTimeout(()=>$('nav').classList.remove('on'),3000)};
 const size=f=>{document.body.classList.toggle('full',f);requestAnimationFrame(()=>go(cur,1))};

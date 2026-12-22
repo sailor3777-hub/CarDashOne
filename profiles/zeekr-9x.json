@@ -235,5 +235,6 @@
  "sources": [
   "https://github.com/meatpiHQ/wican-fw (vehicle_profiles/zeekr/zeekr-001.json)",
   "https://github.com/dalathegreat/Battery-Emulator (GEELY-SEA-BATTERY)"
- ]
+ ],
+ "fallback": "obd-standard.json"
 }

@@ -1,0 +1,217 @@
+{
+ "id": "obd-standard",
+ "name": "Стандартный OBD, режим 01",
+ "note": "byte = смещение от нуля после эха 41 и номера. need = [байт, бит]: значение есть, только если бит поддержки равен 1. Спрашиваем только то, что блок сам назвал в ответе на 0100, 0120 и далее.",
+ "routes": [
+  {
+   "tx": "7DF",
+   "rx": [
+    "7E8",
+    "7E9",
+    "7EA",
+    "7EB"
+   ]
+  },
+  {
+   "tx": "18DB33F1",
+   "rx": [
+    "18DAF110",
+    "18DAF118"
+   ]
+  }
+ ],
+ "requests": [
+  {
+   "cmd": "010D",
+   "every": 0,
+   "signals": [
+    {
+     "id": "speed",
+     "label": "Скорость",
+     "byte": 0,
+     "len": 1,
+     "scale": 1,
+     "offset": 0,
+     "unit": "km/h",
+     "signed": false,
+     "evidence": "two-sources"
+    }
+   ]
+  },
+  {
+   "cmd": "019A",
+   "every": 0,
+   "signals": [
+    {
+     "id": "pack_voltage",
+     "label": "Напряжение тяговой батареи",
+     "byte": 2,
+     "len": 2,
+     "scale": 0.015625,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources",
+     "need": [
+      0,
+      1
+     ]
+    },
+    {
+     "id": "pack_current",
+     "label": "Ток тяговой батареи, знак уточняется сам",
+     "byte": 4,
+     "len": 2,
+     "scale": 0.1,
+     "offset": 0,
+     "unit": "A",
+     "signed": true,
+     "evidence": "two-sources",
+     "need": [
+      0,
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "cmd": "015B",
+   "every": 5000,
+   "signals": [
+    {
+     "id": "soc",
+     "label": "Заряд тяговой батареи",
+     "byte": 0,
+     "len": 1,
+     "scale": 0.39215686274509803,
+     "offset": 0,
+     "unit": "%",
+     "signed": false,
+     "evidence": "two-sources"
+    }
+   ]
+  },
+  {
+   "cmd": "0142",
+   "every": 10000,
+   "signals": [
+    {
+     "id": "aux_v",
+     "label": "Сеть 12 В",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.001,
+     "offset": 0,
+     "unit": "V",
+     "signed": false,
+     "evidence": "two-sources"
+    }
+   ]
+  },
+  {
+   "cmd": "01B2",
+   "every": 60000,
+   "signals": [
+    {
+     "id": "soh",
+     "label": "SOH",
+     "byte": 0,
+     "len": 1,
+     "scale": 0.39215686274509803,
+     "offset": 0,
+     "unit": "%",
+     "signed": false,
+     "evidence": "two-sources"
+    }
+   ]
+  },
+  {
+   "cmd": "01A6",
+   "every": 60000,
+   "signals": [
+    {
+     "id": "odometer",
+     "label": "Пробег",
+     "byte": 0,
+     "len": 4,
+     "scale": 0.1,
+     "offset": 0,
+     "unit": "km",
+     "signed": false,
+     "evidence": "two-sources"
+    }
+   ]
+  },
+  {
+   "cmd": "010C",
+   "every": 10000,
+   "signals": [
+    {
+     "id": "engine_rpm",
+     "label": "Обороты двигателя, только для лога",
+     "byte": 0,
+     "len": 2,
+     "scale": 0.25,
+     "offset": 0,
+     "unit": "rpm",
+     "signed": false,
+     "evidence": "two-sources"
+    }
+   ]
+  },
+  {
+   "cmd": "0105",
+   "every": 30000,
+   "signals": [
+    {
+     "id": "engine_t",
+     "label": "Охлаждающая жидкость двигателя, только для лога",
+     "byte": 0,
+     "len": 1,
+     "scale": 1,
+     "offset": -40,
+     "unit": "C",
+     "signed": false,
+     "evidence": "two-sources"
+    }
+   ]
+  },
+  {
+   "cmd": "0146",
+   "every": 30000,
+   "signals": [
+    {
+     "id": "ambient_t",
+     "label": "Воздух снаружи, только для лога",
+     "byte": 0,
+     "len": 1,
+     "scale": 1,
+     "offset": -40,
+     "unit": "C",
+     "signed": false,
+     "evidence": "two-sources"
+    }
+   ]
+  },
+  {
+   "cmd": "012F",
+   "every": 60000,
+   "signals": [
+    {
+     "id": "fuel",
+     "label": "Топливо, только для лога",
+     "byte": 0,
+     "len": 1,
+     "scale": 0.39215686274509803,
+     "offset": 0,
+     "unit": "%",
+     "signed": false,
+     "evidence": "two-sources"
+    }
+   ]
+  }
+ ],
+ "sources": [
+  "https://github.com/OBDb/SAEJ1979"
+ ]
+}

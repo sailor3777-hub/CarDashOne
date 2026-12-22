@@ -41,6 +41,7 @@ object Hub {
     @Volatile private var generation = 0
     @Volatile private var active: Closeable? = null
     @Volatile private var log: FrameLog? = null
+    private var about: (() -> Unit)? = null
     @Volatile private var alarm = ""
     private var markers = 0
     private var saveAt = 0L
@@ -168,13 +169,15 @@ object Hub {
 
     /* ---- запись ---- */
     @Synchronized fun record(on: Boolean): Boolean {
-        if (!on) { log?.close(); log = null; return true }
+        if (!on) { log?.close(); log = null; about?.let { try { it() } catch (e: IOException) { android.util.Log.e("Hub", "journal", e) } }; about = null; return true }
         if (log != null) return true
         if (demo) return false
         val dir = File(app.getExternalFilesDir(null) ?: return false, "logs").apply { mkdirs() }
         if (dir.usableSpace < 500L shl 20) return false
         val now = System.currentTimeMillis(); val name = key(run.car) + "-" + SimpleDateFormat("yyyyMMdd-HHmmss", Locale.ROOT).format(Date(now))
-        File(dir, "$name.json").writeText(Json.write(mapOf("car" to key(run.car), "adapter" to run.env.status.adapter, "app" to "0.1", "journal" to run.env.status.journal())))
+        val r = run
+        val write = { File(dir, "$name.json").writeText(Json.write(mapOf("car" to key(r.car), "adapter" to r.env.status.adapter, "app" to app.packageManager.getPackageInfo(app.packageName, 0).versionName, "journal" to r.env.status.journal()))) }
+        write(); about = write                // при остановке пишем ещё раз: журнал за это время пополнился
         markers = 0; log = FrameLog(File(dir, "$name.candump.gz").outputStream(), PhoneClock, now)
         return true
     }

@@ -19,9 +19,9 @@ class Status {
     @Volatile var fastFilters = false
     private val lines = ArrayDeque<String>()
     fun journal(s: String) = synchronized(lines) { lines += s; while (lines.size > 120) lines.removeFirst() }
-    /** Первые кадры спорных сообщений: по ним видно, какой вид у этой прошивки. */
+    /** Первые кадры спорных сообщений Tesla и первые ответы на каждый запрос у остальных: по ним видно, что машина ответила на самом деле. */
     private val samples = LinkedHashMap<String, String>()
-    fun sample(key: String, text: String) = synchronized(lines) { if (samples.size < 24) samples.putIfAbsent(key, text) }
+    fun sample(key: String, text: String) = synchronized(lines) { if (samples.size < 80) samples.putIfAbsent(key, text) }
     fun journal(): List<String> = synchronized(lines) { lines + samples.values }
 }
 
@@ -105,7 +105,8 @@ class TeslaSession(link: Link, env: Env, private val dbc: Dbc) : Session(link, e
                 val quick = id in ids.take(FAST); val began = clock.now()
                 // Без ёмкости и буфера не посчитать заряд: в первый раз ждём обе страницы.
                 val need = id == 0x352 && (env.store["BMS_nominalFullPackEnergy"] == null || env.store["BMS_energyBuffer"] == null)
-                val done = { if (need) env.store["BMS_nominalFullPackEnergy"] != null && env.store["BMS_energyBuffer"] != null else !quick && lastFrame > began && clock.now() - began > 250 }
+                val done = { if (need) env.store["BMS_nominalFullPackEnergy"] != null && env.store["BMS_energyBuffer"] != null else if (id == 0x315) (env.store.age("RearTempStator315") ?: Long.MAX_VALUE) < clock.now() - began   // температура бывает не на каждой странице
+                    else !quick && lastFrame > began && clock.now() - began > 250 }
                 if (listen(if (quick) 120 else if (need) 2500 else 600, quick) { stop() || done() }) elm.stopMonitor()
             }
         }
@@ -130,7 +131,7 @@ class TeslaSession(link: Link, env: Env, private val dbc: Dbc) : Session(link, e
     private fun take(f: CanFrame, countLoss: Boolean) {
         seen(f)
         val v = decoder.decode(f); val ttl = TeslaDecoder.ttl(f.id)
-        if (f.id in ODD && f.data.isNotEmpty()) env.status.sample("${f.id}/${if (f.id == 0x212 || f.id == 0x2B4) 0 else f.data[0].toInt() and 63}", "%03X#".format(f.id) + f.data.joinToString("") { "%02X".format(it) })
+        if (f.id in ODD && f.data.isNotEmpty()) env.status.sample("${f.id}/${if (f.id == 0x212 || f.id == 0x2B4) 0 else f.data[0].toInt() and (if (f.id == 0x315) 7 else 63)}", "%03X#".format(f.id) + f.data.joinToString("") { "%02X".format(it) })
         for ((k, x) in v) env.store.put(k, x, ttl)
         if (countLoss && f.id == 0x257) {
             val c = v["DI_speedCounter"]?.toInt() ?: return
@@ -142,7 +143,7 @@ class TeslaSession(link: Link, env: Env, private val dbc: Dbc) : Session(link, e
 
     companion object {
         private const val FAST = 2
-        private val ODD = setOf(0x352, 0x3B2, 0x3B6, 0x212, 0x2B4, 0x392)
+        private val ODD = setOf(0x352, 0x3B2, 0x3B6, 0x212, 0x2B4, 0x392, 0x315)
         // Ёмкость нужна для заряда на всех вкладках, а пробег и CAC так редки, что ждать их начинаем сразу.
         private val COMMON = listOf(0x132, 0x257, 0x292, 0x332, 0x352, 0x3B2, 0x3B6)
         fun idsFor(tab: Int) = COMMON + when (tab) {
@@ -156,20 +157,25 @@ class TeslaSession(link: Link, env: Env, private val dbc: Dbc) : Session(link, e
 /** Машина с профилем: спрашиваем только то, что в нём записано. */
 class PollSession(link: Link, env: Env, private val profile: PollProfile, private val dbc: Dbc) : Session(link, env, CommandGuard(profile)) {
     private class Slot(val r: PollRequest) { var due = 0L; var fails = 0 }
-    private val slots = profile.requests.map(::Slot)
+    private val own = profile.requests.map(::Slot)
+    private var slots = own               // или стандартный OBD, если на свои запросы машина не ответила
     private val ears = profile.heard.associateWith { 0L }.toMutableMap()
     private var header = ""
+    private var met = false               // машина ответила хотя бы раз за сеанс
+    private var metOwn = false
 
     override fun run(stop: () -> Boolean) {
         reset()
         elm.command("ATCSM1")
         if (teslaOnBus(stop)) throw SessionEnd(Phase.WRONG_CAR)
-        if (profile.wide && !(elm.ok("ATSP7") && elm.ok("ATCP${profile.priority}"))) throw SessionEnd(Phase.WEAK)
+        slots = own
+        if (!ownBus()) throw SessionEnd(Phase.WEAK)
         for (c in listOf("ATCAF1", "ATCFC1", "ATAT1", "ATST64")) elm.command(c)
-        val fast = slots.filter { it.r.every == 0L }; val rest = slots - fast.toSet()
         var alive = clock.now()           // когда машина последний раз была включена или заряжалась
+        var seekAt = 0L
         while (!stop()) {
             var answered = false
+            val fast = slots.filter { it.r.every == 0L }.ifEmpty { slots.take(1) }; val rest = slots - fast.toSet()
             for (s in fast) if (!stop() && ask(s)) answered = true
             val now = clock.now()
             if (answered) env.status.phase = Phase.LIVE else if (fast.all { it.fails >= 3 }) env.status.phase = Phase.SILENT
@@ -177,10 +183,40 @@ class PollSession(link: Link, env: Env, private val profile: PollProfile, privat
                 rest.filter { it.due <= now }.minByOrNull { it.due }?.let(::ask)
                 for (h in profile.heard.filter { it.every == 0L }) hear(h, 60)
                 profile.heard.filter { it.every > 0 && ears[it]!! <= now }.minByOrNull { ears[it]!! }?.let { hear(it, 250) }
-            } else clock.sleep(300)
+            } else {
+                if (profile.standard != null && !metOwn && slots === own && fast.all { it.fails >= 3 } && now >= seekAt && !stop()) { seek(profile.standard, stop); seekAt = clock.now() + 20_000 }
+                clock.sleep(300)
+            }
             if (profile.alive.any { (k, v) -> env.store[k] == v } || Math.abs(env.store["pack_current"] ?: 0.0) > 3) alive = clock.now()
-            if (clock.now() - alive > 60_000) { sleep(stop); alive = clock.now() }
+            if (clock.now() - alive > 60_000) {
+                // У стандартного OBD нет признака «включена»: судим по зарядке 12 В. После сна снова пробуем свои запросы.
+                if (slots === own || !answered || (voltage() ?: 0.0) < 13.2) { sleep(stop); if (slots !== own && !stop()) { slots = own; for (s in own) { s.fails = 0; s.due = 0 }; ownBus(); seekAt = 0 } }
+                alive = clock.now()
+            }
         }
+    }
+
+    private fun ownBus(): Boolean { header = ""; return !profile.wide || elm.ok("ATSP7") && elm.ok("ATCP${profile.priority}") }
+
+    /** Ищем блоки, которые отвечают по стандарту, и берём у них только то, что они сами объявили. Нечего взять — возвращаемся к своим запросам. */
+    private fun seek(o: StandardObd, stop: () -> Boolean) {
+        for (route in o.routes) {
+            header = ""
+            if (!(if (route.wide) elm.ok("ATSP7") && elm.ok("ATCP${StandardObd.PRIORITY}") else elm.ok("ATSP6"))) continue
+            elm.command("ATFCSM0")                                            // кому подтверждать длинный ответ, адаптер решает сам
+            val found = LinkedHashMap<String, Slot>()
+            for (rx in route.rx) {
+                val has = HashSet<String>()
+                for (m in StandardObd.MAPS) {
+                    if (stop()) return
+                    if (m != "0100" && m !in has) break
+                    has += StandardObd.supported(m, exchange(PollRequest(route.tx, rx, m, 0, emptyList()))?.first ?: break)
+                }
+                for (r in o.requests) if (r.cmd in has) found.putIfAbsent(r.cmd, Slot(PollRequest(route.tx, rx, r.cmd, r.every, r.signals)))
+            }
+            if (found.isNotEmpty()) { slots = o.requests.mapNotNull { found[it.cmd] }; return }
+        }
+        ownBus()
     }
 
     /**
@@ -240,25 +276,34 @@ class PollSession(link: Link, env: Env, private val profile: PollProfile, privat
 
     private fun ask(s: Slot): Boolean {
         val r = s.r
-        if (header != r.tx) {
-            if (!elm.ok("ATSH${r.tx.takeLast(6)}") || !elm.ok("ATCRA${r.rx}")) { header = ""; return fail(s) }
-            if (r.wide) for (c in listOf("ATFCSH${r.tx}", "ATFCSD300000", "ATFCSM1")) if (!elm.ok(c)) break     // без этого не придут только длинные ответы
-            header = r.tx
-        }
-        val wait = "${r.rx}037F${r.cmd.take(2)}78"                          // «подождите», настоящий ответ следом
-        val lines = elm.command(r.cmd, 2500)?.filter { !it.startsWith(wait) }
-        val p = lines?.let { IsoTp.assemble(it, r.rx) }?.let(r::payload) ?: return fail(s)
+        val (p, lines) = exchange(r) ?: return fail(s)
+        met = true; if (slots === own) metOwn = true
         for (l in lines) (if (r.wide) Elm.wideFrame(l, clock.now()) else Elm.frame(l, clock.now()))?.let(::seen)
         s.fails = 0; s.due = clock.now() + r.every
         val ttl = maxOf(3000L, r.every * 5 / 2)
         for (x in r.signals) x.value(p)?.let { env.store.put(x.id, it, ttl) }
         return true
     }
+    /** Один запрос: данные ответа и его строки; null — ответа нет или он не на этот запрос. */
+    private fun exchange(r: PollRequest): Pair<ByteArray, List<String>>? {
+        if (header != r.tx + r.rx) {
+            if (!elm.ok("ATSH${r.tx.takeLast(6)}") || !elm.ok("ATCRA${r.rx}")) { header = ""; return null }
+            if (r.wide && !r.cmd.startsWith("01")) for (c in listOf("ATFCSH${r.tx}", "ATFCSD300000", "ATFCSM1")) if (!elm.ok(c)) break     // без этого не придут только длинные ответы
+            header = r.tx + r.rx
+        }
+        val wait = "${r.rx}037F${r.cmd.take(2)}78"                          // «подождите», настоящий ответ следом
+        val lines = elm.command(r.cmd, 2500)?.filter { !it.startsWith(wait) }
+        val p = lines?.let { IsoTp.assemble(it, r.rx) }?.let(r::payload)
+        // Один удачный и один неудачный ответ на запрос: отказ блока (7F) и NO DATA — разные причины.
+        env.status.sample("${r.tx} ${r.rx} ${r.cmd} ${p != null}", "${r.tx} ${r.cmd} → ${lines?.joinToString(" | ")?.ifEmpty { "пусто" } ?: "нет ответа"}")
+        return p?.let { it to lines }
+    }
     private fun fail(s: Slot): Boolean { s.fails++; s.due = clock.now() + if (s.fails >= 3) 60_000 else maxOf(s.r.every, 1000); return false }
 
     /** Машина выключена: блоки не трогаем. Ждём зарядки 12 В, а если машина вещает сама — её голоса. */
     private fun sleep(stop: () -> Boolean) {
-        env.status.phase = Phase.SLEEP; env.status.rate = 0; env.wake = false
+        // Не ответившая ни разу машина не обязательно выключена: ей могли не подойти запросы или адаптер.
+        env.status.phase = if (met) Phase.SLEEP else Phase.SILENT; env.status.rate = 0; env.wake = false
         while (!stop() && !env.wake) {
             if (profile.broadcast) {
                 val h = profile.heard.first()

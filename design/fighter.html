@@ -204,7 +204,7 @@ const cellX=(x,w,n,d,k)=>x+k*w+(d&&k>=n-d?w*.36:0);
 function drumBack(c,n,d,x,y,w,h){const q=ww(n,d,w);rr(c,x-8,y-6,q+16,h+12,5);c.fillStyle='#0c0d0d';c.fill();c.strokeStyle=lin(c,y-6,y+h+6,'#050606','#838984');c.lineWidth=2.4;c.stroke();for(let k=0;k<q/16;k++){const l=3+sr()**3*46,a=x-8+sr()*(q+14-l);c.fillStyle=`rgba(200,204,196,${.12+sr()*.45})`;c.fillRect(a,sr()<.5?y-7:y+h+5,l,.8+sr()*1.2)}
   for(let k=0;k<n;k++){c.fillStyle=mode=='day'?'#1b1d1d':'#120706';c.fillRect(cellX(x,w,n,d,k)+1,y,w-2,h)}}
 function drumFront(c,n,d,x,y,w,h){const q=ww(n,d,w);c.fillStyle=lin(c,y,y+h,'#000000c0','#00000018','#00000000','#00000018','#000000c0');c.fillRect(x,y,q,h);c.fillStyle='#ffffff12';c.fillRect(x,y+h*.3,q,h*.08)}
-function drum(c,v,n,d,x,y,w,h,col=C.drum){let s=v==null?'–'.repeat(n):v.toFixed(d).replace('-','−');const z=h*.86,Y=y+h*.5+z*.355;
+function drum(c,v,n,d,x,y,w,h,col=C.drum,plus=''){let s=v==null?'–'.repeat(n):(v>0?plus:'')+v.toFixed(d).replace('-','−');const z=h*.86,Y=y+h*.5+z*.355;
   if(v!=null&&s.replace('.','').length>n){s=v.toFixed(0).replace('-','−');txt(c,s,x+ww(n,d,w)/2,Y,z,col);return}
   if(d){c.beginPath();c.arc(x+(n-d)*w+w*.18,y+h*.8,w*.11,0,7);c.fillStyle=col;c.fill()}s=s.replace('.','').padStart(n,' ');for(let k=0;k<n;k++)if(s[k]!=' ')txt(c,s[k],cellX(x,w,n,d,k)+w/2,Y,z,col)}
 const win=(c,f)=>drumBack(c,f[2],f[3],f[4],f[5],f[6],f[7]),winF=(c,f)=>drumFront(c,f[2],f[3],f[4],f[5],f[6],f[7]);
@@ -218,7 +218,6 @@ function lamp(c,[x,w],s,col,on,frame){if(frame){rr(c,x,LY,w,LH,4);c.fillStyle='#
 
 /* ---------- приборы ---------- */
 const VM=260,pos=p=>p<0?Z*(1-Math.min(1,-p/RS)):Z+(1-Z)*Math.min(1,Math.sqrt(p/PMAX));
-const minus=v=>v<0?'−'+-v:v;
 function dialRound(c,[x,y,r],max,step,sub,z,title,unit){for(let v=0;v<=max+1e-6;v+=step/sub){const m=Math.abs(v/step-Math.round(v/step))<1e-6,a=ang(v/max);tick(c,x,y,a,r-5,r-(m?r*.115:r*.065),m?r*.017+1:r*.008+.8,C.mark);if(m){const[X,Y]=at(x,y,r*.765,v/max);txt(c,Math.round(v),X,Y+z*.36,z,C.mark)}}if(title)txt(c,title,x,y-r*.36,r*.1+5,C.mark);if(unit)txt(c,unit,x,y+r*.83,r*.1+6,C.mark)}
 const TD=(i,j)=>{const g=TEMP[i][j],r=g[2],w=r*.31,h=r*.48;return[g[0]-ww(3,1,w)/2,g[1]+r*.36,w,h]};
 const tdec=j=>j<2?DT:T[j][2]<=60?DT:0,tn=j=>tdec(j)?3:3;
@@ -263,14 +262,15 @@ const LN=[['РЕКУП.','reg'],['ФОРСАЖ','crit'],['ОСТАТОК','warn'
 const speed={back(c){plScrews(c,0);bezel(c,...BIG,1);bezel(c,...LFT,1);corner(c,BIG);tempBack(c,0);tapeBack(c);drumBack(c,3,0,...VDR);drumBack(c,4,0,...PDR);WIN[0].forEach(f=>win(c,f));LN.forEach((l,k)=>lamp(c,LAMP[k],l[0],C[l[1]],0,1))},
  marks(c){dialRound(c,BIG,VM,20,4,38,'СКОРОСТЬ','км/ч');const[x,y,r]=LFT;
   arc(c,x,y,r-8,pos(-REG),Z,9,C.reg);for(let f=.01;f<pos(-REG)-.01;f+=.022)arc(c,x,y,r-8,f,f+.007,7,C.reg);arc(c,x,y,r-8,pos(PMAX*.63),pos(PMAX*.83),9,C.warn);arc(c,x,y,r-8,pos(PMAX*.83),1,9,C.crit);
-  const st=PMAX>250?20:10;for(let p=-Math.floor(RS/st)*st;p<=PMAX;p+=st)if(p<=100||p%50==0)tick(c,x,y,ang(pos(p)),r-14,r-22,1.8,C.mark);TICKS.forEach(p=>{const f=pos(p);tick(c,x,y,ang(f),r-4,r-28,p?4:6,C.mark);const[X,Y]=at(x,y,r-47,f);txt(c,minus(p),X,Y+9,25,C.mark)});
+  const st=PMAX>250?20:10;for(let p=-Math.floor(RS/st)*st;p<=PMAX;p+=st)if(p<=100||p%50==0)tick(c,x,y,ang(pos(p)),r-14,r-22,1.8,C.mark);TICKS.forEach(p=>{const f=pos(p);tick(c,x,y,ang(f),r-4,r-28,p?4:6,C.mark);const[X,Y]=at(x,y,r-47,f);txt(c,Math.abs(p),X,Y+9,25,C.mark)});
   txt(c,'МОЩНОСТЬ',x,y-58,21,C.mark);txt(c,'кВт',x,y+150,24,C.mark);txt(c,'РЕК.',x-58,y+8,18,C.reg);
   tempMarks(c,0);tapeMarks(c);WIN[0].forEach(f=>lab(c,f[1],f[4]-6,f[5]-18,f[1].length>15?20:23,'left'))},
  front(c){drumFront(c,3,0,...VDR);drumFront(c,4,0,...PDR);drumFront(c,3,0,...TDR);WIN[0].forEach(f=>winF(c,f));glass(c,...BIG,1);glass(c,...LFT,2);TEMP[0].forEach((g,k)=>glass(c,...g,k+3))},
  live(c,t){const s=state(0,t),p=s.hasP?s.p:null,[x,y,r]=LFT;if(s.reg!=null)regCheck(s.reg);
   LN.forEach((l,k)=>{const on=[p<-.5,p>PMAX*.83,s.soc!=null&&s.soc<15,s.tmax>=50||T[2][2]==150&&s.st>=120][k];if(on)lamp(c,LAMP[k],l[0],C[l[1]],1)});
   WIN[0].forEach(f=>drum(c,s[f[0]],f[2],f[3],...f.slice(4),f[0]=='reg'?C.reg:C.drum));tempLive(c,0,s);tapeLive(c,s);
-  drum(c,p==null?null:Math.round(p)||0,4,0,...PDR,p<-.5?C.reg:p>PMAX*.83?C.crit:C.drum);if(s.pk>3)needle(c,x,y,pos(s.pk),r*.8,4,C.warn,0);needle(c,x,y,p==null?null:pos(p),r*.84,11);if(p==null)flag(c,x,y-30,70);
+  drum(c,p==null?null:-Math.round(p)||0,4,0,...PDR,p<-.5?C.reg:p>PMAX*.83?C.crit:C.drum,'+');   /* в батарею — плюс, из батареи — минус */
+  if(s.pk>3)needle(c,x,y,pos(s.pk),r*.8,4,C.warn,0);needle(c,x,y,p==null?null:pos(p),r*.84,11);if(p==null)flag(c,x,y-30,70);
   const[X,Y,q]=BIG,to=LV&&LV.toast();drum(c,s.v==null?null:Math.round(s.v),3,0,...VDR);if(to){c.globalAlpha=to.o;txt(c,to.text,X,Y-62,30,C.on);c.globalAlpha=1}needle(c,X,Y,s.v==null?null:s.v/VM,q*.86,16);if(s.v==null)flag(c,X,Y-46,104)}};
 /* предел рекуперации приходит с машины: дуга перерисовывается, когда он заметно изменился */
 let regDirty=0;const regCheck=v=>{const q=clamp(Math.round(v/5)*5,0,RS);if(LV&&Math.abs(q-REG)>=5){REG=q;regDirty=1}};

@@ -1,11 +1,12 @@
 """Профили машин, которые надо опрашивать. Создаёт profiles/vw-id4.json, ford-explorer-ev.json, byd-*.json и zeekr-*.json."""
 import copy,json,pathlib
 R=pathlib.Path(__file__).resolve().parent.parent/'profiles'
-def S(id,label,at,n=1,k=1,o=0,u='',signed=False,le=False,bit=None,when=None,ev='two-sources'):
+def S(id,label,at,n=1,k=1,o=0,u='',signed=False,le=False,bit=None,when=None,ev='two-sources',need=None):
     d=dict(id=id,label=label,byte=at,len=n,scale=k,offset=o,unit=u,signed=signed,evidence=ev)
     if le:d['littleEndian']=True
     if bit is not None:d['bit']=bit
     if when:d['when']=when
+    if need:d['need']=need
     return d
 NOTE='byte = смещение от нуля в данных ответа после эха 62 и номера. Старший байт первым, если не указано littleEndian. Всё проверить на машине.'
 B=lambda cmd,every,*s:dict(tx='17FC007B',rx='17FE007B',cmd=cmd,every=every,signals=list(s))
@@ -87,8 +88,24 @@ def zeekr(id,name,note):
      sources=['https://github.com/meatpiHQ/wican-fw (vehicle_profiles/zeekr/zeekr-001.json)','https://github.com/dalathegreat/Battery-Emulator (GEELY-SEA-BATTERY)'])
 zeekrs=(zeekr('zeekr-009','Zeekr 009','Платформа SEA, как у Zeekr 001, но сама 009 в источниках не названа.'),
  *(zeekr(f'zeekr-{m}x',f'Zeekr {m}X','Гибрид на платформе SEA-S, 900 В. Данных о ней нет, может не ответить ни один запрос.') for m in(8,9)))
+for z in zeekrs[1:]:z['fallback']='obd-standard.json'
+# Стандартный OBD (SAE J1979, режим 01): запасной путь, если машина не отвечает на свои запросы.
+P=lambda cmd,every,*s:dict(cmd=cmd,every=every,signals=list(s))
+std=dict(id='obd-standard',name='Стандартный OBD, режим 01',note='byte = смещение от нуля после эха 41 и номера. need = [байт, бит]: значение есть, только если бит поддержки равен 1. Спрашиваем только то, что блок сам назвал в ответе на 0100, 0120 и далее.',
+ routes=[dict(tx='7DF',rx=['7E8','7E9','7EA','7EB']),dict(tx='18DB33F1',rx=['18DAF110','18DAF118'])],requests=[
+ P('010D',0,S('speed','Скорость',0,u='km/h')),
+ P('019A',0,S('pack_voltage','Напряжение тяговой батареи',2,2,1/64,u='V',need=[0,1]),S('pack_current','Ток тяговой батареи, знак уточняется сам',4,2,.1,u='A',signed=True,need=[0,2])),
+ P('015B',5000,S('soc','Заряд тяговой батареи',0,k=100/255,u='%')),
+ P('0142',10000,S('aux_v','Сеть 12 В',0,2,.001,u='V')),
+ P('01B2',60000,S('soh','SOH',0,k=100/255,u='%')),
+ P('01A6',60000,S('odometer','Пробег',0,4,.1,u='km')),
+ P('010C',10000,S('engine_rpm','Обороты двигателя, только для лога',0,2,.25,u='rpm')),
+ P('0105',30000,S('engine_t','Охлаждающая жидкость двигателя, только для лога',0,o=-40,u='C')),
+ P('0146',30000,S('ambient_t','Воздух снаружи, только для лога',0,o=-40,u='C')),
+ P('012F',60000,S('fuel','Топливо, только для лога',0,k=100/255,u='%'))],
+ sources=['https://github.com/OBDb/SAEJ1979'])
 if __name__=='__main__':
-    for p in (vw,ford,byd,tang,n7,*zeekrs):(R/(p['id']+'.json')).write_text(json.dumps(p,ensure_ascii=False,indent=1),'utf-8',newline='\n')
+    for p in (vw,ford,byd,tang,n7,*zeekrs,std):(R/(p['id']+'.json')).write_text(json.dumps(p,ensure_ascii=False,indent=1),'utf-8',newline='\n')
     k=json.loads((R/'hyundai-kona-64.json').read_text('utf-8'))
     for r in k['requests']:
         g=r.pop('group',None)

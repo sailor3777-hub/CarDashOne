@@ -111,10 +111,11 @@ const since=()=>LIVE.since;
 const cellsOf=(hi,lo)=>{const s=CA.step;if(!s)return{max:hi.toFixed(3),min:lo.toFixed(3),d:Math.round((hi-lo)*1000)};const h=Math.ceil(hi/s-1e-9)*s;return{max:h.toFixed(2),min:(h-s).toFixed(2),d:s*1000}};
 function carBase(){CA=CARS[car];[REG,RS,PMAX,PCAP,MASS,NC,DT,KWP]=CA.demo;K=CA.k;TICKS=CA.ticks}
 const chgKw=s=>CA.kw(s);
+const sg=p=>{const r=Math.round(p);return(r<0?'+':r>0?'-':'')+Math.abs(r)};                 /* на спидометре: в батарею — плюс, из батареи — минус */
 
 const spd=t=>{t=(t%45+45)%45;for(let i=1;i<K.length;i++)if(t<=K[i][0]){const a=K[i-1],b=K[i],u=(t-a[0])/(b[0]-a[0]);return a[1]+(b[1]-a[1])*u*u*(3-2*u)}return 0};
 const pwr=()=>LIVE.view().p;
-const drive=()=>{const s=LIVE.view();if(s.reg!=null)REG=clamp(s.reg,0,RS);return{...s,kw:s.hasP?Math.round(s.p):null,u:one(s.u),max:vol(s.max),min:vol(s.min),soc:s.soc==null?null:Math.round(s.soc),d:s.d,reg:s.reg==null?null:Math.round(s.reg),v:s.v==null?null:Math.round(s.v)}};
+const drive=()=>{const s=LIVE.view();if(s.reg!=null)REG=clamp(s.reg,0,RS);return{...s,kw:s.hasP?sg(s.p):null,u:one(s.u),max:vol(s.max),min:vol(s.min),soc:s.soc==null?null:Math.round(s.soc),d:s.d,reg:s.reg==null?null:Math.round(s.reg),v:s.v==null?null:Math.round(s.v)}};
 const one=x=>x==null?null:x.toFixed(1),vol=x=>x==null?null:x.toFixed(CA.dc);
 const LIM=80,chg=()=>{const s=LIVE.view();return{...s,raw:s.soc??0,soc:s.soc==null?null:Math.floor(s.soc),kw:s.kw==null?null:s.kw.toFixed(s.kw<99.95?1:0),max:vol(s.max),min:vol(s.min),u:one(s.u),ein:one(s.ein),ebat:one(s.ebat),bms:one(s.bms),m:s.mode??-1}};
 

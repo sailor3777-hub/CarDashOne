@@ -18,10 +18,13 @@ internal fun putBits(d: ByteArray, start: Int, len: Int, v: Int) {
 class TeslaDecoder(private val dbc: Dbc) {
     private var pages = 0                     // >0: 0x352 разбит на страницы, <0: прежний вид
     private var coldest: Double? = null
+    private var shifted = 0                   // 0x315: >0 новый вид со страницами, <0 прежний
 
     fun decode(f: CanFrame): Map<String, Double> = when (f.id) {
         0x352 -> energy(f.data)
         0x3B2 -> cac(f.data)
+        0x315 -> drive(f)
+        0x395 -> dbc.decode(f).filter { (k, v) -> k != "DIR_oilPumpFluidT" || v < 215 }     // 255 — «нет данных»
         0x2B4 -> if (f.data.size < 6) dbc.decode(f) else rail(f.data)
         0x212 -> dbc.decode(f) - "BMS_chgPowerAvailable" + chargePower(f.data)
         0x392 -> config(f.data)
@@ -49,6 +52,24 @@ class TeslaDecoder(private val dbc: Dbc) {
         if (page != 1) return emptyMap()
         val buffer = n(d, 16, 16, .01); val expected = n(d, 32, 16, .02)
         return if (buffer < 10 && expected < 130) mapOf("BMS_energyBuffer" to buffer, "BMS_expectedEnergyRemaining" to expected) else emptyMap()
+    }
+
+    /**
+     * Температуры заднего привода. Прежде: плата, инвертор, статор… с первого байта. В прошивках 2025 года и новее первый байт — номер страницы,
+     * температуры лежат на нулевой и сдвинуты на байт, а на остальных ресурс и пробег. По прежней разметке статор показывал инвертор и мусор.
+     * Разметка — talas9/tesla-can-signal-db. На новом виде первый байт от 32 бывает только у страниц 1 и 3.
+     */
+    private fun drive(f: CanFrame): Map<String, Double> {
+        val d = f.data
+        if (d.size < 8) return emptyMap()
+        val first = d[0].toInt() and 0xFF; val page = first and 7; val last = d[7].toInt() and 0xFF
+        val new = if (page == 0) first < 32 && last > 3 else first == 1 || first == 2 || first == 4
+        val old = first >= 32 && (page != 1 && page != 3 || last <= 3)
+        if (new != old) shifted = (shifted + if (new) 1 else -1).coerceIn(-5, 5)
+        if (Math.abs(shifted) < 3) return emptyMap()                                   // пока не уверены — прочерк
+        val v = if (shifted < 0) dbc.decode(f) else if (page != 0 || first >= 32) return emptyMap()
+            else dbc.decode(CanFrame(f.id, d.copyOfRange(1, 8) + ((first shr 3) and 3).toByte(), f.timeMs))
+        return v.filter { (k, x) -> x > -40 || "Pct" in k || k == "DIR_inverterTQF" }  // ноль — «нет данных»
     }
 
     /** Ёмкость ячеек, А·ч. Страница приходит примерно раз в полминуты. */
@@ -84,6 +105,6 @@ class TeslaDecoder(private val dbc: Dbc) {
 
     companion object {
         /** Редкие сообщения: их числа меняются медленно, поэтому держим дольше обычного. */
-        fun ttl(id: Int): Long? = when (id) { 0x352 -> 60_000; 0x292, 0x2E1, 0x212, 0x2B4 -> 30_000; 0x3B2, 0x3B6, 0x3D2, 0x3F2, 0x392 -> 3_600_000; else -> null }
+        fun ttl(id: Int): Long? = when (id) { 0x352 -> 60_000; 0x292, 0x2E1, 0x212, 0x2B4, 0x315 -> 30_000; 0x3B2, 0x3B6, 0x3D2, 0x3F2, 0x392 -> 3_600_000; else -> null }
     }
 }

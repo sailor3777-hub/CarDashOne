@@ -23,6 +23,9 @@ const pg=look();tap(2,'t2');o.page2=await until(()=>look()!==pg);tap(2,'t2');o.p
 tap(0,'menu');o.menu=menu().classList.contains('on')&&menu().textContent.includes('Адаптер')&&getComputedStyle(menu().querySelector('p')).display==='block';
 [...menu().querySelectorAll('button')].find(b=>b.textContent==='vLinker').click();o.connect=did('connect','AA');[...menu().querySelectorAll('button')].find(b=>b.textContent==='Deutsch').click();o.lang=did('lang','de');
 over={v:60};o.menuClosesMoving=await until(()=>!menu().classList.contains('on'));tap(0,'menu');o.markerMoving=did('marker')&&!menu().classList.contains('on');
+/* знак: в батарею плюс, из батареи минус; сбой только на стоянке */
+if(!A){const kw=()=>L.children[0].querySelector('[data-k=kw]').textContent,run=()=>+L.children[0].querySelector('[data-halo]').getAttribute('cx');over={v:60,p:-40};o.signIn=await until(()=>kw()==='+40'&&run()<800);over={v:60,p:40};o.signOut=await until(()=>kw()==='−40'&&run()>800)}
+o.busyMoving=await (over={v:30,p:20},until(()=>LIVE.s.v===30))&&LIVE.busy();over={v:0,p:1};o.freeStanding=await until(()=>LIVE.s.v===0)&&!LIVE.busy();over={v:null,p:1,charging:false};o.busyUnknown=await until(()=>LIVE.s.v===null)&&LIVE.busy();over={v:0};
 tap(0,'mode');o.night=document.body.classList.contains('night')&&localStorage.getItem('cc-mode')==='night';tap(0,'mode');
 over={v:0};await until(()=>LIVE.s.v===0);await new Promise(r=>setTimeout(r,150));clearInterval(feed);const t0=performance.now();let v=0;const ramp=setInterval(()=>{v=Math.min(110,(performance.now()-t0)/1000*50);push({...cur,v,p:90})},50);
 o.toast=await until(()=>LIVE.toast(),5000);o.time=LIVE.toast()?.text;clearInterval(ramp);

@@ -2,7 +2,7 @@ plugins { id("com.android.application") }
 android {
     namespace = "carboncan.app"
     compileSdk = 37
-    defaultConfig { applicationId = "local.carboncan"; minSdk = 26; targetSdk = 37; versionCode = 8; versionName = "0.6.2" }
+    defaultConfig { applicationId = "local.carboncan"; minSdk = 26; targetSdk = 37; versionCode = 10; versionName = "0.6.4" }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     buildTypes { release { isMinifyEnabled = false } }
     lint { abortOnError = true; checkReleaseBuilds = false }

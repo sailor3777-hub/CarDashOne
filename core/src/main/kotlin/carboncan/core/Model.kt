@@ -17,11 +17,14 @@ class Model(val car: Car, private val env: Env, val counters: Counters) {
 
     val speed: Double? get() = if (tesla) s["DI_vehicleSpeed"]?.let { maxOf(0.0, it) }
         else (s["motor_rpm"]?.takeIf { counters.rpmFactor > 0 }?.let { Math.abs(it) * counters.rpmFactor } ?: s["speed"])
-    /** Расход — плюс, заряд и рекуперация — минус. */
-    val power: Double? get() = raw()?.let { if (counters.sign < 0) -it else it }
+    /** Знак тока перевёрнут. Меняется только после явного перевеса голосов: пара неудачных замеров его не трогает. */
+    private var flipped = counters.sign < 0
+    private var sure = Math.abs(counters.sign) >= SURE
+    /** Внутри приложения расход — плюс, заряд и рекуперация — минус. На «Спидометре» скины показывают наоборот: в батарею — плюс. */
+    val power: Double? get() = raw()?.let { if (!tesla && flipped) -it else it }
     private fun raw() = if (tesla) both("BattVoltage132", "SmoothBattCurrent132") { u, i -> u * i / 1000 } else volts()?.let { u -> s["pack_current"]?.let { u * it / 1000 } }
     /** У Zeekr источник знает только батареи на 400 В, сотые доли. На 900 В такое число не поместится, значит там десятые. Остальному не верим. */
-    private fun volts() = if (!car.zeekr) s["pack_voltage"] else s["pack_voltage_raw"]?.let { r -> (r / 100).takeIf { it in 250.0..650.0 } ?: (r / 10).takeIf { it in 550.0..1000.0 } }
+    private fun volts() = if (!car.zeekr) s["pack_voltage"] else s["pack_voltage"]?.takeIf { it > 50 } ?: s["pack_voltage_raw"]?.let { r -> (r / 100).takeIf { it in 250.0..650.0 } ?: (r / 10).takeIf { it in 550.0..1000.0 } }
     /** Признака зарядки у Zeekr не знаем: считаем ею минуту тока в батарею без перерыва. */
     private fun longInflow(p: Double?, now: Long): Boolean {
         if (p != null && p > 1) inLast = 0
@@ -66,14 +69,16 @@ class Model(val car: Car, private val env: Env, val counters: Counters) {
         } else if (p < 0) { if (car.zeekr) held += -p * h else counters.regen += -p * h }
     }
 
-    private fun vote(same: Boolean) { counters.sign = (counters.sign + if (same) 1 else -1).coerceIn(-20, 20) }
+    private fun vote(same: Boolean) {
+        counters.sign = (counters.sign + if (same) 1 else -1).coerceIn(-20, 20)
+        if (Math.abs(counters.sign) >= SURE) sure = true else if (sure) return
+        flipped = counters.sign < 0
+    }
 
     private fun learn() {
         when (car) {
-            Car.TESLA -> {                                         // знак тока сверяем с мощностью мотора
-                val m = s["RearPower266"] ?: return; val p = raw() ?: return
-                if (Math.abs(m) > 15 && Math.abs(p) > 15) vote(m * p > 0)
-            }
+            // Знак известен из базы и Battery-Emulator. Сверять с мощностью мотора нельзя: числа приходят не вместе, и при сбросе газа знак переворачивался.
+            Car.TESLA -> {}
             Car.KONA -> {
                 val v = s["speed"] ?: return; val r = s["motor_rpm"] ?: return
                 if ((s.age("speed") ?: 9999) > 400 || v < 25) return
@@ -84,7 +89,7 @@ class Model(val car: Car, private val env: Env, val counters: Counters) {
             }
             Car.SONG, Car.TANG, Car.N7, Car.Z009, Car.Z8X, Car.Z9X -> {                                          // под нагрузкой напряжение падает: отсюда знак тока
                 val u = volts() ?: return; val i = s["pack_current"] ?: return
-                if ((s.age(if (car.zeekr) "pack_voltage_raw" else "pack_voltage") ?: 9999) > 700 || (s.age("pack_current") ?: 9999) > 700) return
+                if ((s.age(if (s["pack_voltage"] == null) "pack_voltage_raw" else "pack_voltage") ?: 9999) > 700 || (s.age("pack_current") ?: 9999) > 700) return
                 // Зарядка идёт долго: напряжение растёт, ток спадает, и знак вышел бы обратным. Сравниваем только близкие замеры.
                 if (car.zeekr && last - lastAt > 3000) { lastU = u; lastI = i; lastAt = last; return }
                 val du = u - lastU; val di = i - lastI
@@ -172,11 +177,14 @@ class Model(val car: Car, private val env: Env, val counters: Counters) {
                 listOf(own(null, null),
                     listOf(soc, s["soc_bms"], s["soh"], s["temp_avg"], if (top != null && low != null) top - low else null),
                     listOf(hi, lo, d, mid, u),
-                    listOf(s["pack_current"]?.let { if (c.sign < 0) -it else it }, if (u != null && mid != null && mid > 1) u / mid else null, top, low, s["aux_v"]))
+                    listOf(s["pack_current"]?.let { if (flipped) -it else it }, if (u != null && mid != null && mid > 1) u / mid else null, top, low, s["aux_v"]))
             }
         }
     }
 }
+
+/** Сколько голосов нужно, чтобы поверить в знак тока. */
+private const val SURE = 10
 
 /** Сырой лог: candump внутри gzip, на диск раз в секунду. */
 class FrameLog(out: java.io.OutputStream, private val clock: Clock, private val wallStartMs: Long) : java.io.Closeable {

@@ -9,6 +9,7 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
     var longAddresses = true
     var hybrid = false
     var flipped = false
+    var standard: String? = null              // машина отвечает только на стандартный OBD: общий адрес, 7DF или 18DB33F1
     var paged = true                          // вид 0x352 у новых прошивок Tesla
     val sent = ArrayList<String>()
     var silentKnown = true
@@ -94,7 +95,8 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
                 m("BattBrickMultiplexer332" to 1.0, "BattBrickVoltageMax332" to w.hi, "BattBrickVoltageMin332" to w.lo, "BattBrickVoltageMaxNum332" to 73.0, "BattBrickVoltageMinNum332" to 38.0))
             0x252 -> listOf(m("BMS_maxRegenPower" to 68.0, "BMS_maxDischargePower" to 290.0))
             0x266 -> listOf(m("RearPower266" to if (w.charging) 0.0 else w.p))
-            0x315 -> listOf(m("RearTempStator315" to w.st))
+            0x315 -> if (!paged) listOf(m("RearTempInvPCB315" to 25.0, "RearTempInverter315" to 38.0, "RearTempStator315" to w.st))
+                else listOf(raw(0, 3, 3 to 2.0, 8 to 65.0, 16 to 78.0, 24 to w.st + 40, 32 to 70.0, 40 to 72.0, 48 to 60.0, 56 to 90.0), raw(2, 3, 8 to 66.0, 16 to 36000.0), raw(3, 3, 3 to 9000.0, 19 to 41000.0, 52 to 60.0), raw(4, 3, 8 to 36000.0, 24 to 140.0, 56 to 80.0))
             0x395 -> listOf(m("DIR_oilPumpFluidT" to w.oil))
             0x264 -> listOf(m("ChargeLinePower264" to 0.0))
             0x214 -> listOf(m("FC_dcVoltage" to if (w.charging) w.u else 0.0, "FC_dcCurrent" to if (w.charging) -w.p / .93 * 1000 / w.u else 0.0))
@@ -131,6 +133,7 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
 
     private fun answer(c: String) {
         clock.sleep(35)
+        if (standard != null) { obd(c); return }
         val r = profile?.requests?.firstOrNull { it.tx.takeLast(6) == header && it.cmd == c && it.rx == rx && it.wide == wide && (!wide || priority == it.tx.take(2)) }
         if (r == null) { reply("NO DATA"); return }
         if (bus?.byd == true && c == (if (hybrid) "221FFC" else "221FFD")) { reply("7EF037F2231AAAAAAAA"); return }
@@ -158,6 +161,23 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
             while (i < full.size) { l += rx + "2%X".format(k++ and 15) + hex(ByteArray(7) { j -> full.getOrElse(i + j) { 0xAA.toByte() } }); i += 7 }
         }
         reply(*mangle(c, l).toTypedArray())
+    }
+
+    /** Гибрид, как его видно по стандарту: двигатель на одном блоке, батарея на другом. */
+    private fun obd(c: String) {
+        val o = profile!!.standard!!; val route = o.routes.first { it.tx == standard }
+        val full = if (wide) priority + header else header
+        val part = route.rx.take(2).indexOf(rx)
+        if (!carOn || full != standard || part < 0) { reply("NO DATA"); return }
+        val battery = setOf("015B", "019A", "01B2")
+        val has = o.requests.map { it.cmd }.filter { (it in battery) == (part == 1) }
+        val w = World.at(bus!!, (clock.now() - t0) / 1000.0, tab() == 1); val from = c.drop(2).toInt(16)
+        val p = if (c in StandardObd.MAPS) ByteArray(4).also { d -> for (h in has.map { it.drop(2).toInt(16) } + (0x20..0xA0 step 0x20)) if (h - from in 1..32) { val k = h - from - 1; d[k / 8] = (d[k / 8].toInt() or (0x80 shr (k % 8))).toByte() } }
+            else o.requests.firstOrNull { it.cmd == c && c in has }?.let { r -> ByteArray(r.size).also { d -> for (s in r.signals) s.store(d, when (s.id) { "speed" -> w.v; "pack_voltage" -> w.u; "pack_current" -> w.p * 1000 / w.u; "soc" -> w.soc; "soh" -> 94.0; "aux_v" -> 14.1; "odometer" -> 8123.4; "fuel" -> 55.0; else -> 0.0 }) } }
+        if (p == null) { reply("NO DATA"); return }
+        val a = byteArrayOf(0x41, from.toByte()) + p
+        if (a.size <= 7) reply(rx + "%02X".format(a.size) + hex(a.copyOf(7)))
+        else reply(rx + "1%03X".format(a.size) + hex(a.copyOf(6)), rx + "21" + hex(a.copyOfRange(6, a.size).copyOf(7)))
     }
 
     private companion object {

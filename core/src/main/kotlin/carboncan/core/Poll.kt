@@ -14,11 +14,12 @@ enum class Car(val id: String, val profile: String?) {
 
 class PollSignal(
     val id: String, val byte: Int, val len: Int, val scale: Double, val offset: Double, val signed: Boolean,
-    val bit: Int?, val littleEndian: Boolean, private val whenByte: Int?, private val whenValue: Int,
+    val bit: Int?, val littleEndian: Boolean, private val whenByte: Int?, private val whenValue: Int, private val needByte: Int? = null, private val needBit: Int = 0,
 ) {
     fun value(p: ByteArray): Double? {
         if (byte + len > p.size) return null
         if (whenByte != null && (whenByte >= p.size || (p[whenByte].toInt() and 0xFF) != whenValue)) return null
+        if (needByte != null && (p[needByte].toInt() shr needBit) and 1 == 0) return null       // блок сам сказал, что значения нет
         if (bit != null) return ((p[byte].toInt() shr bit) and 1).toDouble()
         var v = 0L
         for (i in 0 until len) v = (v shl 8) or (p[byte + if (littleEndian) len - 1 - i else i].toLong() and 0xFF)
@@ -27,6 +28,7 @@ class PollSignal(
     }
     fun store(p: ByteArray, value: Double) {
         if (whenByte != null) p[whenByte] = whenValue.toByte()
+        if (needByte != null) p[needByte] = (p[needByte].toInt() or (1 shl needBit)).toByte()
         if (bit != null) { if (value != 0.0) p[byte] = (p[byte].toInt() or (1 shl bit)).toByte(); return }
         val v = Math.round((value - offset) / scale)
         for (i in 0 until len) p[byte + if (littleEndian) i else len - 1 - i] = (v shr (8 * i)).toByte()
@@ -46,10 +48,33 @@ class PollRequest(val tx: String, val rx: String, val cmd: String, val every: Lo
     val size get() = signals.maxOf { it.byte + it.len }
 }
 
+/**
+ * Стандартный OBD, режим 01: запасной путь для машин, не ответивших на свои запросы. Только чтение текущих значений.
+ * Запрос общий для всех блоков, поэтому слушаем ответы по одному блоку. Адреса сюда из файла не расширить.
+ */
+class StandardObd(val routes: List<Route>, val requests: List<PollRequest>) {
+    class Route(val tx: String, val rx: List<String>) { val wide get() = tx.length == 8 }
+    init {
+        require(routes.all { r -> r.tx == "7DF" && r.rx.all(Regex("7E[89A-F]")::matches) || r.tx == "18DB33F1" && r.rx.all(Regex("18DAF1[0-9A-F]{2}")::matches) }) { "недопустимый адрес OBD" }
+        require(requests.all { Regex("01[0-9A-F]{2}").matches(it.cmd) }) { "запрещённый запрос OBD" }
+    }
+    /** Всё, что вообще можно спросить: списки поддержки и пункты профиля. */
+    val commands = MAPS.toSet() + requests.map { it.cmd }
+    companion object {
+        const val PRIORITY = "18"
+        /** Каждый ответ — 32 бита «поддерживаю»; последний бит говорит, есть ли следующий список. */
+        val MAPS = listOf("0100", "0120", "0140", "0160", "0180", "01A0")
+        fun supported(cmd: String, p: ByteArray): Set<String> {
+            val from = cmd.drop(2).toInt(16)
+            return (0 until minOf(32, p.size * 8)).filter { (p[it / 8].toInt() shr (7 - it % 8)) and 1 == 1 }.map { "01%02X".format(from + it + 1) }.toSet()
+        }
+    }
+}
+
 /** Сообщение, которое машина шлёт сама: его только слушаем. */
 class Heard(val id: String, val every: Long, val signals: List<PollSignal>)
 
-class PollProfile(val requests: List<PollRequest>, val heard: List<Heard> = emptyList(), val broadcast: Boolean = false, val alive: List<Pair<String, Double>> = emptyList()) {
+class PollProfile(val requests: List<PollRequest>, val heard: List<Heard> = emptyList(), val broadcast: Boolean = false, val alive: List<Pair<String, Double>> = emptyList(), val standard: StandardObd? = null) {
     val wide = requests.any { it.wide }
     /** Старший байт длинного адреса, его адаптеру задают отдельно: 17 у VW, 1D у Zeekr. */
     val priority = requests.firstOrNull { it.wide }?.tx?.take(2)
@@ -69,14 +94,19 @@ class PollProfile(val requests: List<PollRequest>, val heard: List<Heard> = empt
             val root = Json.parse(text) as Map<String, Any?>
             fun signals(r: Map<String, Any?>) = (r["signals"] as List<Map<String, Any?>>).map { s ->
                 fun n(k: String) = s[k] as Double
-                val w = s["when"] as List<Double>?
-                PollSignal(s["id"] as String, n("byte").toInt(), n("len").toInt(), n("scale"), n("offset"), s["signed"] == true, (s["bit"] as Double?)?.toInt(), s["littleEndian"] == true, w?.get(0)?.toInt(), w?.get(1)?.toInt() ?: 0)
+                val w = s["when"] as List<Double>?; val need = s["need"] as List<Double>?
+                PollSignal(s["id"] as String, n("byte").toInt(), n("len").toInt(), n("scale"), n("offset"), s["signed"] == true, (s["bit"] as Double?)?.toInt(), s["littleEndian"] == true, w?.get(0)?.toInt(), w?.get(1)?.toInt() ?: 0, need?.get(0)?.toInt(), need?.get(1)?.toInt() ?: 0)
             }
             fun list(k: String) = root[k] as List<Map<String, Any?>>? ?: emptyList()
             return PollProfile(
                 list("requests").map { PollRequest(it["tx"] as String, it["rx"] as String, it["cmd"] as String, (it["every"] as Double).toLong(), signals(it)) },
                 list("listen").map { Heard(it["id"] as String, (it["every"] as Double).toLong(), signals(it)) },
                 root["broadcast"] == true, (root["alive"] as List<List<Any?>>? ?: emptyList()).map { it[0] as String to it[1] as Double },
+                (root["fallback"] as String?)?.let { f ->
+                    val o = Json.parse(resource(f).toString(Charsets.UTF_8)) as Map<String, Any?>
+                    StandardObd((o["routes"] as List<Map<String, Any?>>).map { StandardObd.Route(it["tx"] as String, it["rx"] as List<String>) },
+                        (o["requests"] as List<Map<String, Any?>>).map { PollRequest("7DF", "7E8", it["cmd"] as String, (it["every"] as Double).toLong(), signals(it)) })
+                },
             )
         }
         fun load(car: Car) = parse(resource(car.profile!!).toString(Charsets.UTF_8))

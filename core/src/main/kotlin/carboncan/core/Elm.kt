@@ -26,16 +26,21 @@ class CommandGuard(private val profile: PollProfile?) {
         for (h in profile.heard) add("ATCRA${h.id}")
         for (r in profile.requests) add("ATCRA${r.rx}")
         if (wide) { addAll(listOf("ATSP7", "ATCP${profile.priority}", "ATFCSD300000", "ATFCSM1")); for (r in profile.requests) add("ATFCSH${r.tx}") }
+        profile.standard?.let { o ->
+            for (r in o.routes) for (x in r.rx) add("ATCRA$x")
+            addAll(listOf("ATSP7", "ATCP${StandardObd.PRIORITY}", "ATFCSM0"))
+        }
     }
 
     fun check(cmd: String) {
         if (cmd in COMMON || cmd in own) return
         if (profile == null) { if (TESLA.matches(cmd)) return; throw ForbiddenCommand(cmd) }
         if (cmd.startsWith("ATSH")) {
-            tx = profile.requests.firstOrNull { it.tx.takeLast(6) == cmd.drop(4) }?.tx ?: throw ForbiddenCommand(cmd)
+            tx = (profile.requests.map { it.tx } + profile.standard?.routes.orEmpty().map { it.tx }).firstOrNull { it.takeLast(6) == cmd.drop(4) } ?: throw ForbiddenCommand(cmd)
             return
         }
         if (profile.requests.any { it.tx == tx && it.cmd == cmd }) return
+        profile.standard?.let { o -> if (o.routes.any { it.tx == tx } && cmd in o.commands) return }
         throw ForbiddenCommand(cmd)
     }
 

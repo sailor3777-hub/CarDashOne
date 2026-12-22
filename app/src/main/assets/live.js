@@ -25,7 +25,8 @@ L.view = () => {
   }
   return { ...s, v, p: p ?? 0, hasP: p != null, pk };
 };
-L.busy = () => L.s.phase !== 'LIVE' || (L.s.p ?? 0) > 150 || performance.now() - L.at > 2500;
+/* шуточный сбой можно только на стоянке. Скорость неизвестна: стоим точно, только если заряжаемся */
+L.busy = () => L.s.phase !== 'LIVE' || (L.s.v ?? (L.s.charging ? 0 : 99)) >= 1 || performance.now() - L.at > 2500;
 L.status = () => tr(L.s.demo ? 'Демо' : ({ LIVE: 'Связь', IDLE: 'Меню', CONNECTING: 'Ищу…', INIT: 'Ищу…', SLEEP: 'Спит', SILENT: 'Молчит', LOST: 'Обрыв', WRONG_CAR: 'Tesla?', UNSAFE: 'Стоп', WEAK: 'Адаптер' })[L.s.phase] || 'Меню');
 L.good = () => L.s.phase === 'LIVE';
 L.setCar = id => { if (C('setCar', id) === false) return false; L.car = id; L.s = {}; v = p = null; pk = 0; if (B) L.since = JSON.parse(B.info()).since; return true };

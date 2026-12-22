@@ -117,7 +117,27 @@ class CoreTest {
         assertEquals(Phase.LIVE, r.env.status.phase); assertTrue(n > 60); assertTrue("ошибка скорости $worst", worst < 1.5)
         assertEquals(r.world(Car.TESLA).p, r.num("p")!!, 4.0); assertEquals(71.0, r.num("soc")!!, .06); assertEquals(8.0, r.num("d")!!, 2.1)
         assertEquals(68.0, r.num("reg")!!, .1); assertEquals(0.0, r.env.status.lossPercent!!, 0.0); assertTrue(r.link.sent.none(Elm::isHex))
-        assertTrue("знак тока", r.model.counters.sign > 0); save("tesla-0", r, Car.TESLA)
+        save("tesla-0", r, Car.TESLA)
+    }
+    /** Ток и мощность мотора приходят не одновременно: после сброса газа одно число ещё старое. Раньше по ним угадывался знак, и он переворачивался. */
+    @Test fun `Tesla не путает газ и рекуперацию`() {
+        val c = FakeClock(); val s = Store(c); val m = Model(Car.TESLA, Env(c, s, Status()), Counters())
+        for (i in 0 until 6000) {                                                    // 10 минут: 3 с газ, 3 с рекуперация, мотор виден с опозданием 2 с
+            fun amps(k: Int) = if (k / 30 % 2 == 0) 200.0 else -150.0
+            s.put("BattVoltage132", 380.0); s.put("SmoothBattCurrent132", amps(i)); s.put("RearPower266", amps(maxOf(0, i - 20)) * .35)
+            c.t += 100; m.tick()
+            assertEquals("шаг $i, знак ${m.counters.sign}", amps(i) > 0, m.power!! > 0)
+        }
+        for (old in listOf(-20, -1, 20)) assertTrue("сохранённый знак $old", Model(Car.TESLA, Env(c, s, Status()), Counters(sign = old)).let { it.power!! > 0 == s["SmoothBattCurrent132"]!! > 0 })
+    }
+    /** Знак найден, дальше неудачные замеры: напряжение и ток меняются в одну сторону. */
+    @Test fun `найденный знак тока не дрожит от неудачных замеров`() {
+        for (flip in listOf(1, -1)) {
+            val c = FakeClock(); val s = Store(c); val m = Model(Car.SONG, Env(c, s, Status()), Counters()); var up = false
+            fun swing(good: Boolean) { up = !up; s.put("pack_voltage", if (up == good) 390.0 else 410.0); s.put("pack_current", flip * if (up) 200.0 else -100.0); c.t += 500; m.tick() }
+            repeat(31) { swing(true) }
+            repeat(25) { swing(false); assertEquals("замер $it, знак ${m.counters.sign}", up, m.power!! > 0) }
+        }
     }
     @Test fun `Tesla через простой клон`() {
         val r = Rig(Car.TESLA, Car.TESLA, false, dbc); r.run(8.0)
@@ -153,6 +173,19 @@ class CoreTest {
         feed(cac(intArrayOf(8, 24, 37, 44, 57))); feed(CanFrame(0x3B6, dbc.messages[0x3B6]!!.encode(mapOf("Odometer3B6" to 91234.0)), 0)); c.t += 120_000
         assertEquals(132.0, st["cac_max"]!!, .01); assertEquals(91234.0, st["Odometer3B6"]!!, .01); assertTrue(t.decode(CanFrame(0x3B6, ByteArray(4) { -1 }, 0)).isEmpty())
     }
+    @Test fun `статор Tesla в обоих видах 0x315`() {
+        fun f(vararg b: Int) = CanFrame(0x315, ByteArray(8) { b[it].toByte() }, 0)
+        fun st(t: TeslaDecoder, x: CanFrame) = t.decode(x)["RearTempStator315"]
+        // новый вид: статор 48°, инвертор 38°; на чужих страницах в прежнем месте статора лежит 140 (это 100°)
+        val new = listOf(f(16, 65, 78, 88, 70, 72, 60, 90), f(2, 66, 140, 140, 0, 0, 0, 0), f(0x43, 0x19, 140, 5, 2, 0x40, 0xC0, 3), f(4, 10, 140, 1, 0, 70, 70, 80))
+        for (from in 0..3) { val t = TeslaDecoder(dbc); val got = (0 until 40).mapNotNull { st(t, new[(from + it) % 4]) }; assertTrue(got.size >= 8); assertTrue("$got", got.all { it == 48.0 }) }
+        // прежний вид, при любой температуре платы от −8°, в том числе похожей на номер страницы
+        for (pcb in 32..140) { val t = TeslaDecoder(dbc); val got = (0 until 10).mapNotNull { st(t, f(pcb, 78, 88, 70, 72, 60, 90, 2)) }; assertTrue("плата $pcb", got.size == 8 && got.all { it == 48.0 }) }
+        // «нет данных» — прочерк, а не −40
+        val t = TeslaDecoder(dbc); repeat(10) { assertNull(st(t, f(16, 65, 78, 0, 70, 72, 60, 90))) }
+        for (stn in listOf(true, false)) for (paged in listOf(true, false)) { val r = Rig(Car.TESLA, Car.TESLA, stn, dbc); r.link.paged = paged; r.run(20.0); assertEquals("$stn $paged", r.world(Car.TESLA).st, r.num("st")!!, 6.0) }
+    }
+
     @Test fun `пробег Tesla виден и у выключенной машины`() {
         val c = FakeClock(); val k = Counters(); fun od(m: Model) = (m.state()["od"] as List<*>)[0]
         val e = Env(c, Store(c), Status()); val m = Model(Car.TESLA, e, k); assertNull(od(m))
@@ -260,8 +293,47 @@ class CoreTest {
         go(10, 0.5); assertEquals(false, m.state()["charging"])
     }
     @Test fun `выключенный Zeekr перестаём опрашивать`() {
-        val r = Rig(Car.Z009, Car.Z009, false, dbc); r.link.carOn = false; r.run(80.0); assertEquals(Phase.SLEEP, r.env.status.phase)
+        val r = Rig(Car.Z009, Car.Z009, false, dbc); r.run(5.0); r.link.carOn = false; r.run(80.0); assertEquals(Phase.SLEEP, r.env.status.phase)
         r.link.carOn = true; r.run(15.0); assertEquals(Phase.LIVE, r.env.status.phase)
+    }
+    @Test fun `молчащий Zeekr не назван выключенным, а ответы видны в журнале`() {
+        val r = Rig(Car.Z8X, Car.Z8X, false, dbc); r.link.carOn = false; r.link.mangle = { c, _ -> if (c == "224801") listOf("1EC6AE80037F2231AAAAAAAA") else listOf("NO DATA") }
+        r.run(80.0); assertEquals(Phase.SILENT, r.env.status.phase)
+        val n = r.link.sent.count(Elm::isHex); assertTrue(n > 0)
+        val j = r.env.status.journal()
+        assertEquals(1, j.count { it == "1DD01635 224801 → 1EC6AE80037F2231AAAAAAAA" }); assertEquals(1, j.count { it == "1DD01635 224803 → NODATA" })
+        val q = Rig(Car.Z8X, Car.Z8X, false, dbc); q.run(10.0); assertTrue(q.env.status.journal().any { it.startsWith("1DD01635 224801 → 1EC6AE8005624801") })
+    }
+    @Test fun `гибрид Zeekr без своих ответов читаем по стандартному OBD`() {
+        for (car in listOf(Car.Z8X, Car.Z9X)) for (tx in listOf("7DF", "18DB33F1")) {
+            val r = Rig(car, car, false, dbc); r.link.standard = tx; r.run(40.0)
+            assertEquals("$car $tx", Phase.LIVE, r.env.status.phase); assertEquals(71.0, r.num("soc")!!, .3); assertEquals(r.world(car).u, r.num("u")!!, 25.0)
+            assertNotNull(r.num("v")); assertNotNull(r.num("p")); assertEquals(listOf<Double?>(8123.4, 94.0), (r.model.state()["od"] as List<*>).map { Math.round((it as Double) * 10) / 10.0 }.let { listOf(it[0], Math.round(it[1]).toDouble()) })
+            assertTrue(r.env.status.journal().any { it.startsWith("$tx 0100 → ") && "4100" in it }); assertTrue(r.frames.isNotEmpty())
+            r.run(90.0); assertEquals(Phase.LIVE, r.env.status.phase)                                  // стоим включённые: опрос не засыпает
+            r.link.carOn = false; r.run(90.0); assertEquals(Phase.SLEEP, r.env.status.phase)
+            r.link.standard = null; r.link.carOn = true; r.run(20.0); assertNotNull(r.num("d"))        // после сна свои запросы пробуем снова
+        }
+        // то же за один сеанс: сон, затем пробуждение по зарядке 12 В и возврат к своим запросам
+        val one = Rig(Car.Z8X, Car.Z8X, false, dbc); one.link.standard = "7DF"; val t0 = one.clock.now(); var slept = false; var speed = false
+        one.run(180.0) { val t = one.clock.now() - t0; if (t < 40_000 && one.num("v") != null) speed = true; if (one.env.status.phase == Phase.SLEEP) slept = true; one.link.carOn = t !in 40_000..140_000; if (t > 130_000) one.link.standard = null }
+        assertTrue(speed && slept); assertEquals(Phase.LIVE, one.env.status.phase); assertNotNull(one.num("d"))
+        val own = Rig(Car.Z8X, Car.Z8X, false, dbc); own.run(20.0); own.link.carOn = false; own.link.mangle = { _, _ -> listOf("NO DATA") }; own.run(40.0)
+        assertTrue(own.link.sent.none { it.startsWith("01") })                                         // отвечала на свои: стандартный OBD не нужен
+        assertNull(PollProfile.load(Car.Z009).standard); assertNull(PollProfile.load(Car.KONA).standard)
+    }
+    @Test fun `стандартный OBD не расширяет права`() {
+        val g = CommandGuard(PollProfile.load(Car.Z8X))
+        refused(g, "0100", "010D"); g.check("ATSH7DF"); g.check("0100"); g.check("019A")
+        refused(g, "03", "04", "0902", "0111", "1003", "224801", "2E4801", "3E00", "0100 04", "ATSH7E0", "ATCRA7E0", "ATCP17")
+        g.check("ATSHD01635"); refused(g, "0100"); g.check("224801")
+        refused(CommandGuard(PollProfile.load(Car.KONA)), "ATSH7DF", "0100"); refused(CommandGuard(PollProfile.load(Car.Z009)), "ATSH7DF"); refused(CommandGuard(null), "ATSH7DF", "0100")
+        assertEquals(setOf("011C"), StandardObd.supported("0100", byteArrayOf(0, 0, 0, 0x10)))
+        for (bad in listOf("04", "0902", "22F190")) try { StandardObd(emptyList(), listOf(PollRequest("7DF", "7E8", bad, 0, emptyList()))); fail(bad) } catch (_: IllegalArgumentException) {}
+        try { StandardObd(listOf(StandardObd.Route("7E0", listOf("7E8"))), emptyList()); fail() } catch (_: IllegalArgumentException) {}
+        val a = PollProfile.load(Car.Z8X).standard!!.requests.first { it.cmd == "019A" }                // 847.5 В, −25 А; без битов поддержки — ничего
+        val d = byteArrayOf(6, 0, 0xD3.toByte(), 0xE0.toByte(), 0xFF.toByte(), 0x06)
+        assertEquals(listOf(847.5, -25.0), a.signals.map { it.value(d)!! }); assertTrue(a.signals.all { it.value(d.also { x -> x[0] = 0 }) == null })
     }
     @Test fun `Song Plus сам находит знак тока`() {
         for (flip in listOf(false, true)) {
