@@ -369,6 +369,32 @@ class CoreTest {
         val r = Rig(Car.TESLA, null, true, dbc); r.run(6.0); assertEquals(Phase.SILENT, r.env.status.phase); assertNull(r.num("v")); assertNull(r.num("p"))
         val c = FakeClock(); val s = Store(c); s.put("x", 5.0); assertEquals(5.0, s["x"]!!, 0.0); c.t += 31_000; assertNull(s["x"])
     }
+    @Test fun `показания остаются без связи и после перезапуска, живые величины гаснут`() {
+        val live = setOf("v", "p", "kw", "charging", "mode")
+        for (car in Car.entries) {
+            val r = Rig(car, car, car == Car.TESLA, dbc); r.run(40.0); val before = r.model.state()
+            assertNotNull("$car", before["soc"]); assertNotNull("$car", before["u"])
+            r.clock.t += 600_000; val after = r.model.state()                          // связь пропала, программа та же
+            for ((k, v) in before) if (k !in live && k != "stats" && v != null) assertNotNull("$car $k", after[k])
+            assertNull(after["v"]); assertNull(after["p"]); assertNull(after["kw"])
+            // новый запуск: через тот же JSON, что лежит в памяти телефона
+            @Suppress("UNCHECKED_CAST") val saved = Json.parse(Json.write(r.env.store.remembered())) as Map<String, Double>
+            val c = FakeClock(); val e = Env(c, Store(c), Status()); e.store.restore(saved); val k = r.model.counters; val m = Model(car, e, k)
+            assertEquals("$car", Json.write(after), Json.write(m.state()))
+            val dc = k.dc; val ac = k.ac; val regen = k.regen
+            repeat(20) { c.t += 100; m.tick() }; assertTrue(e.store.all().isEmpty()); assertNull(m.power)
+            assertEquals(dc, k.dc, 0.0); assertEquals(ac, k.ac, 0.0); assertEquals(regen, k.regen, 0.0)
+            // пришло новое число: старое заменено, остальные на месте
+            val name = if (car == Car.TESLA) "BattBrickTempMax332" else "cell_tmax"
+            if (name in saved) { e.store.put(name, 33.0); assertEquals("$car", 33.0, m.state()["tmax"]); assertEquals(after["max"] as Double, m.state()["max"] as Double, 1e-5); assertTrue(name in e.store.remembered()) }
+        }
+    }
+    @Test fun `заряд Tesla без ёмкости тоже остаётся`() {
+        val c = FakeClock(); val s = Store(c); val m = Model(Car.TESLA, Env(c, s, Status()), Counters())
+        repeat(200) { c.t += 100; s.put("SOCUI292", 58.0); m.tick() }; assertEquals(58.0, m.state()["soc"])
+        c.t += 60_000; m.tick(); assertEquals(58.0, m.state()["soc"])
+        val n = Store(c); n.restore(s.remembered()); assertEquals(58.0, Model(Car.TESLA, Env(c, n, Status()), Counters()).state()["soc"])
+    }
     @Test fun `пропуск данных не интегрируется`() {
         val c = FakeClock(); val e = Env(c, Store(c), Status()); val m = Model(Car.KONA, e, Counters())
         fun put() { e.store.put("pack_voltage", 360.0, 60_000); e.store.put("pack_current", -100.0, 60_000) }
