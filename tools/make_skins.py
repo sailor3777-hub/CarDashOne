@@ -25,7 +25,7 @@ class S:
 ''' + menu)
         s.r('<body>', '<body class="full">')
         s.r('</style></head>', 'main>nav{display:none!important}\n</style></head>')
-        s.r('</main><script>{', '</main><script src="lang.js"></script><script src="live.js"></script><script>{\nLIVE.skin="%s";tr.dom(document.getElementById("list"));' % skin)
+        s.r('</main><script src="board.js"></script><script>{', '</main><script src="lang.js"></script><script src="live.js"></script><script src="board.js"></script><script>{\nLIVE.skin="%s";tr.dom(document.getElementById("list"));' % skin)
         s.r("const since=()=>'19.12';", "const since=()=>LIVE.since;")
         s.r("let run=!still&&!Q.has('t')", "let run=true")
         s.r("<span>${c.m}</span>", "<span>${tr(c.m)}</span>"); s.r("'Выбор машины'", "tr('Выбор машины')")
@@ -124,6 +124,7 @@ h.save()
 f = S('fighter.html')
 f.common('fighter', ':root{--menu:#1B2626f7;--menut:#EDEBDD}body.night{--menu:#0d0504f7;--menut:#E87456}\n')
 f.save()
+(OUT / 'board.js').write_text((R / 'design/board.js').read_text('utf-8'), 'utf-8', newline='\n')
 # каждая надпись меню и состояния связи обязана быть в словаре
 D = (OUT / 'lang.js').read_text('utf-8')
 for src in re.findall(r'[A-Z_]+\("([^"]*[а-я][^"]*)"\)', (R / 'core/src/main/kotlin/carboncan/core/Sessions.kt').read_text('utf-8')) + re.findall(r"tr\('([^']+)'\)|[A-Z]+: '([^']*[а-я…][^']*)'", (OUT / 'live.js').read_text('utf-8')):

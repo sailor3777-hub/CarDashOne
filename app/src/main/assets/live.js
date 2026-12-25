@@ -30,7 +30,8 @@ L.busy = () => L.s.phase !== 'LIVE' || (L.s.v ?? (L.s.charging ? 0 : 99)) >= 1 |
 L.status = () => tr(L.s.demo ? 'Демо' : ({ LIVE: 'Связь', IDLE: 'Меню', CONNECTING: 'Ищу…', INIT: 'Ищу…', SLEEP: 'Спит', SILENT: 'Молчит', LOST: 'Обрыв', WRONG_CAR: 'Tesla?', UNSAFE: 'Стоп', WEAK: 'Адаптер' })[L.s.phase] || 'Меню');
 L.good = () => L.s.phase === 'LIVE';
 L.setCar = id => { if (C('setCar', id) === false) return false; L.car = id; L.s = {}; v = p = null; pk = 0; if (B) L.since = JSON.parse(B.info()).since; return true };
-let tab = -1; L.tab = i => { if (i !== tab) { tab = i; C('setTab', i) } };
+L.board = on => C('board', on); L.top = () => C('top') || 0; L.board0 = !!info.board;
+let tab = -1; L.tab = i => { if (window.BOARD?.on) i = 3; if (i !== tab) { tab = i; C('setTab', i) } };
 
 /* разгон 0–100: только с места и без пропусков данных */
 let t0 = 0, pv = null, pt = 0, done = 0, shown = -1e9;

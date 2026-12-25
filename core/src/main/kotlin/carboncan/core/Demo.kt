@@ -9,7 +9,7 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
     var longAddresses = true
     var hybrid = false
     var flipped = false
-    var standard: String? = null              // машина отвечает только на стандартный OBD: общий адрес, 7DF или 18DB33F1
+    var standard: String? = if (profile?.requests?.isEmpty() == true) "7DF" else null      // машина отвечает только на стандартный OBD: общий адрес, 7DF или 18DB33F1
     var paged = true                          // вид 0x352 у новых прошивок Tesla
     val sent = ArrayList<String>()
     var silentKnown = true
@@ -95,6 +95,7 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
                 m("BattBrickMultiplexer332" to 1.0, "BattBrickVoltageMax332" to w.hi, "BattBrickVoltageMin332" to w.lo, "BattBrickVoltageMaxNum332" to 73.0, "BattBrickVoltageMinNum332" to 38.0))
             0x252 -> listOf(m("BMS_maxRegenPower" to 68.0, "BMS_maxDischargePower" to 290.0))
             0x266 -> listOf(m("RearPower266" to if (w.charging) 0.0 else w.p))
+            0x108 -> { val rpm = w.v / 3.6 / .334 * 60 / (2 * Math.PI); listOf(m("DIR_torqueActual" to if (w.charging || rpm < 5) 0.0 else (w.p * 9549 / rpm).coerceIn(-1500.0, 3800.0), "DIR_axleSpeed" to rpm)) }
             0x315 -> if (!paged) listOf(m("RearTempInvPCB315" to 25.0, "RearTempInverter315" to 38.0, "RearTempStator315" to w.st))
                 else listOf(raw(0, 3, 3 to 2.0, 8 to 65.0, 16 to 78.0, 24 to w.st + 40, 32 to 70.0, 40 to 72.0, 48 to 60.0, 56 to 90.0), raw(2, 3, 8 to 66.0, 16 to 36000.0), raw(3, 3, 3 to 9000.0, 19 to 41000.0, 52 to 60.0), raw(4, 3, 8 to 36000.0, 24 to 140.0, 56 to 80.0))
             0x395 -> listOf(m("DIR_oilPumpFluidT" to w.oil))
@@ -148,7 +149,7 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
                 "aux_v" to 14.1, "aux_a" to -2.4, "aux_soc" to 88.0, "odometer" to 71350.0)
             Car.ID4, Car.FORD -> mapOf("mode" to if (w.charging) 6.0 else if (carOn) 1.0 else 0.0, "soc_bms" to (w.soc + 6.4) * 46 / 51, "coolant_in" to w.st, "coolant_out" to w.oil, "charge_limit_a" to 110_000 / w.u, "discharge_limit_a" to 480.0, "ptc_a" to if (w.mode == 0) 14.0 else 0.0,
                 "pump" to 45.0, "kwh_charged" to 9120.5, "kwh_discharged_raw" to -8870.2, "soh" to 94.0, "dcdc_a" to 22.0, "dcdc_v" to 14.2, "odometer" to 41200.0)
-            Car.Z009, Car.Z8X, Car.Z9X -> mapOf("pack_voltage_raw" to if (w.u > 650) w.u * 10 else w.u * 100, "soc_bms" to (w.soc * 470 + 1500) / 500, "temp_avg" to w.st, "soh" to 94.0, "aux_v" to if (carOn) 14.1 else 12.5, "contactor_open" to if (carOn) 0.0 else 1.0)
+            Car.Z009, Car.Z8X, Car.Z9X, Car.NAMMI -> mapOf("pack_voltage_raw" to if (w.u > 650) w.u * 10 else w.u * 100, "soc_bms" to (w.soc * 470 + 1500) / 500, "temp_avg" to w.st, "soh" to 94.0, "aux_v" to if (carOn) 14.1 else 12.5, "contactor_open" to if (carOn) 0.0 else 1.0)
             else -> mapOf("temp_avg" to w.st, "ah_now" to if (bus == Car.SONG) 146.4 else 166.0, "ah_new" to if (bus == Car.SONG) 150.0 else 170.0, "kwh_charged" to 5210.0, "kwh_discharged" to 5040.0, "ah_charged" to 12900.0, "ah_discharged" to 12480.0, "sessions" to 212.0, "full_charges" to 61.0)
         }
         for (s in r.signals) s.store(p, own[s.id] ?: common[s.id] ?: if (s.id.startsWith("cell")) (w.hi + w.lo) / 2 else 0.0)
@@ -182,7 +183,7 @@ class DemoLink(private val bus: Car?, private val clock: Clock, private val stn:
 
     private companion object {
         val NOISE = linkedMapOf(0x151 to 20L, 0x323 to 100L, 0x055 to 100L, 0x3D9 to 100L, 0x132 to 20L, 0x257 to 20L, 0x292 to 50L, 0x266 to 20L, 0x352 to 100L)
-        val PERIOD = linkedMapOf(0x132 to 20L, 0x257 to 20L, 0x292 to 100L, 0x332 to 100L, 0x252 to 100L, 0x266 to 20L, 0x315 to 100L, 0x395 to 100L, 0x264 to 100L, 0x214 to 100L, 0x2E1 to 100L, 0x201 to 100L, 0x352 to 100L, 0x3D2 to 500L, 0x3F2 to 500L, 0x3B6 to 30_000L, 0x3B2 to 30_000L, 0x212 to 100L, 0x2B4 to 100L, 0x392 to 1000L)
+        val PERIOD = linkedMapOf(0x132 to 20L, 0x257 to 20L, 0x292 to 100L, 0x332 to 100L, 0x252 to 100L, 0x266 to 20L, 0x108 to 20L, 0x315 to 100L, 0x395 to 100L, 0x264 to 100L, 0x214 to 100L, 0x2E1 to 100L, 0x201 to 100L, 0x352 to 100L, 0x3D2 to 500L, 0x3F2 to 500L, 0x3B6 to 30_000L, 0x3B2 to 30_000L, 0x212 to 100L, 0x2B4 to 100L, 0x392 to 1000L)
     }
 }
 
@@ -201,6 +202,7 @@ class World(val v: Double, val p: Double, val u: Double, val hi: Double, val lo:
             Car.TANG to Spec(200, .001, .006, 150.0, 380.0, 2600, false, 3.31, { 3.2 + .002 * it }, 24, 38, { if (it < 50) 170.0 else 170 - (it - 50) * 2.6 }),
             Car.N7 to Spec(168, .001, .006, 150.0, 390.0, 2440, false, 3.31, { 3.2 + .002 * it }, 24, 38, { if (it < 50) 150.0 else 150 - (it - 50) * 2.4 }),
             Car.Z009 to Spec(110, .001, .006, 150.0, 400.0, 2830, false, 3.852, { 3.3 + .0085 * it }, 27, 40, { if (it < 50) 200.0 else 200 - (it - 50) * 3 }),
+            Car.NAMMI to Spec(96, .001, .006, 70.0, 135.0, 1975, false, 3.31, { 3.2 + .002 * it }, 24, 38, { if (it < 50) 81.0 else 81 - (it - 50) * 1.6 }),
             Car.Z8X to Spec(220, .001, .006, 200.0, 600.0, 2740, false, 3.852, { 3.3 + .0085 * it }, 27, 40, { if (it < 50) 400.0 else 400 - (it - 50) * 5.5 }),
             Car.Z9X to Spec(220, .001, .006, 200.0, 600.0, 3000, false, 3.852, { 3.3 + .0085 * it }, 27, 40, { if (it < 50) 400.0 else 400 - (it - 50) * 5.5 }),
         )
@@ -213,7 +215,7 @@ class World(val v: Double, val p: Double, val u: Double, val hi: Double, val lo:
             val s = SPEC[car]!!
             fun make(v: Double, p: Double, c: Double, soc: Double, low: Double, top: Double, hot: Pair<Double, Double>, mode: Int): World {
                 val hi = Math.ceil((c + .0032) / s.step - 1e-9) * s.step; val lo = hi - Math.rint(s.spread / s.step) * s.step
-                val (st, oil) = when (car) { Car.ID4, Car.FORD -> (if (mode == 2) low - 9 else low - 1) to top - 1; Car.SONG, Car.TANG, Car.N7, Car.Z009, Car.Z8X, Car.Z9X -> (low + top) / 2 to 0.0; else -> hot }
+                val (st, oil) = when (car) { Car.ID4, Car.FORD -> (if (mode == 2) low - 9 else low - 1) to top - 1; Car.SONG, Car.TANG, Car.N7, Car.Z009, Car.Z8X, Car.Z9X, Car.NAMMI -> (low + top) / 2 to 0.0; else -> hot }
                 return World(v, p, c * s.cells, hi, lo, soc, low, top, st, oil, charge, mode)
             }
             if (charge) {

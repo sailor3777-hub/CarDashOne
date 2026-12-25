@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CarDashOne: как подключить</title>
-<meta name="claude:search" content="Краткая инструкция к приложению CarDashOne для Android: установка, подключение адаптера и особенности для Tesla Model 3 и Y, Hyundai Kona, VW ID.4, BYD Song Plus, BYD Tang, Denza N7, Ford Explorer и Zeekr. Шаги, схема разъёма, значения надписей и что делать, если нет связи.">
+<meta name="claude:search" content="Краткая инструкция к приложению CarDashOne для Android: установка, подключение адаптера и особенности для Tesla Model 3 и Y, Hyundai Kona, VW ID.4, BYD Song Plus, BYD Tang, Denza N7, Ford Explorer, Zeekr и Dongfeng Nammi 06. Шаги, схема разъёма, значения надписей и что делать, если нет связи.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geologica:wght@400;500;600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#F7F9FA,#070A0D);--band:light-dark(#DDE5EA,#10171E);--ink:light-dark(#0E151B,#E9EEF1);--mut:light-dark(#4A5963,#9AA8B2);--line:light-dark(#C3CED5,#2A3741);--pow:light-dark(#C83E0C,#FF7340);--reg:light-dark(#007A5B,#2FD1A0)}
@@ -29,7 +29,7 @@ dl{display:grid;grid-template-columns:130px minmax(0,1fr);gap:0 16px;margin:0}dt
 <rect x="208" y="130" width="72" height="104" rx="12" fill="none" style="stroke:var(--mut)" stroke-width="3"/>
 <rect x="52" y="172" width="46" height="20" rx="5" style="fill:var(--pow)"/><text x="20" y="218">Все остальные</text>
 <rect x="224" y="206" width="40" height="16" rx="5" style="fill:var(--reg)"/><text x="296" y="219">Tesla</text></svg></div></header>
-<nav aria-label="Разделы"><div class="w"><a href="#start">Для всех</a><a href="#tesla">Tesla</a><a href="#kona">Hyundai Kona</a><a href="#id4">VW ID.4</a><a href="#song">BYD Song Plus</a><a href="#tang">BYD Tang и Denza N7</a><a href="#ford">Ford Explorer</a><a href="#zeekr">Zeekr</a><a href="#help">Нет связи</a></div></nav>
+<nav aria-label="Разделы"><div class="w"><a href="#start">Для всех</a><a href="#tesla">Tesla</a><a href="#kona">Hyundai Kona</a><a href="#id4">VW ID.4</a><a href="#song">BYD Song Plus</a><a href="#tang">BYD Tang и Denza N7</a><a href="#ford">Ford Explorer</a><a href="#zeekr">Zeekr</a><a href="#nammi">Dongfeng</a><a href="#help">Нет связи</a></div></nav>
 
 <section id="start"><div class="w"><h2>Сначала для всех машин</h2><p class="sub">Делается один раз, минут десять.</p><div class="g"><div><h3>На телефоне</h3><ol>
 <li>Откройте файл <b>CarDashOne….apk</b> (в имени — номер версии) и разрешите установку из этого источника.</li>
@@ -85,7 +85,12 @@ dl{display:grid;grid-template-columns:130px minmax(0,1fr);gap:0 16px;margin:0}dt
 <div><h3>Что будет на экране</h3><p><span class="ok">Zeekr 009, надеемся:</span> заряд, напряжение, мощность, ячейки, температуры и SOH. Запросы взяты от Zeekr 001.</p><p><span class="no">8X и 9X:</span> данных о них нет. Если на запросы от Zeekr 001 машина не ответит, приложение секунд через десять само попробует стандартный OBD: скорость, заряд, напряжение, пробег. Что из этого отдаст машина, пока не известно.</p><p>У 009 скорости и пробега пока нет, там прочерки. Зарядка распознаётся через минуту после начала.</p>
 <h3>Проверьте</h3><p>Заряд по приборам. Знак мощности может быть перепутан, после нескольких разгонов он исправится сам.</p><p>Напишите модель, год и размер батареи. И пришлите журнал с логом, даже если машина молчит.</p></div></div></div></section>
 
-<section id="help"><div class="w"><h2>Если связи нет</h2><p class="sub">Смотрите надпись внизу слева, подробности — в меню.</p><dl>
+<section id="nammi"><div class="w"><h2>Dongfeng Nammi 06</h2><p class="sub">Он же Dongfeng Vigo и новый Evolute i-JOY. Пробный профиль: на этой машине приложение ещё никто не проверял.</p><div class="g"><div><h3>Подключение</h3><ol>
+<li>Найдите разъём OBD2, обычно он под рулём. Если его там нет, место указано в руководстве к машине.</li><li>Включите машину, чтобы она была готова ехать.</li><li>Выберите <b>Dongfeng</b> и адаптер.</li><li>В меню нажмите <b>«Записывать лог»</b> и подождите три минуты.</li></ol></div>
+<div><h3>Что будет на экране</h3><p><span class="ok">Надеемся:</span> скорость, заряд, напряжение, мощность, пробег и сеть 12 В. Приложение спрашивает их по стандарту OBD, и машина может отдать не всё.</p><p><span class="no">Не будет:</span> ячеек и температур батареи. Как их спросить у этой машины, пока не известно.</p>
+<h3>Проверьте</h3><p>Заряд и скорость по приборам. Напишите год и размер батареи: 45 или 52 кВт·ч.</p><p>Пришлите журнал с логом, даже если машина молчит.</p></div></div></div></section>
+
+<section id="help" class="b"><div class="w"><h2>Если связи нет</h2><p class="sub">Смотрите надпись внизу слева, подробности — в меню.</p><dl>
 <dt>Ищу…</dt><dd>Идёт подключение. Если долго, выньте адаптер, вставьте снова и закройте другие приложения.</dd>
 <dt>Молчит</dt><dd>Адаптер отвечает, машина нет. Включите её, проверьте разъём и выбор машины.</dd>
 <dt>Обрыв</dt><dd>Пропал Bluetooth. Приложение подключится само.</dd>

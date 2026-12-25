@@ -3,6 +3,7 @@ package carboncan.app
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -40,10 +41,13 @@ class MainActivity : Activity() {
             isHapticFeedbackEnabled = true; overScrollMode = View.OVER_SCROLL_NEVER
             webViewClient = Local(); addJavascriptInterface(Bridge(), "CCN")
         }
+        if (boardOn) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         setContentView(web)
         load(getSharedPreferences("ui", MODE_PRIVATE).getString("skin", "amplifier")!!)
         Hub.remembered?.takeIf { Hub.allowed() }?.let { Thread { Hub.connect(it) }.start() }
     }
+    /** Вкладка «Приборы»: телефон стоит в заряднике вертикально. Запоминаем, чтобы открыть её и в следующий раз. */
+    private val boardOn get() = getSharedPreferences("ui", MODE_PRIVATE).getBoolean("board", false)
     private fun load(skin: String) = web.loadUrl("https://$HOST/$skin.html")
 
     override fun onResume() { super.onResume(); web.onResume(); Hub.listeners += listener; immersive() }
@@ -75,9 +79,15 @@ class MainActivity : Activity() {
     /** Мост для скинов. Вызовы приходят не из главного потока. */
     @Suppress("unused")
     private inner class Bridge {
-        @JavascriptInterface fun info(): String = Json.write(mapOf("car" to Hub.run.car.id, "since" to Hub.run.model.counters.since, "allowed" to Hub.allowed(), "lang" to Lang.code(this@MainActivity)))
+        @JavascriptInterface fun info(): String = Json.write(mapOf("car" to Hub.run.car.id, "since" to Hub.run.model.counters.since, "allowed" to Hub.allowed(), "board" to boardOn, "lang" to Lang.code(this@MainActivity)))
         @JavascriptInterface fun setCar(id: String): Boolean = Hub.setCar(id)
         @JavascriptInterface fun setTab(i: Int) = Hub.setTab(i)
+        @JavascriptInterface fun board(on: Boolean) {
+            getSharedPreferences("ui", MODE_PRIVATE).edit().putBoolean("board", on).apply()
+            runOnUiThread { requestedOrientation = if (on) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE }
+        }
+        /** Вырез камеры сверху, в точках CSS. */
+        @JavascriptInterface fun top(): Int = if (Build.VERSION.SDK_INT < 28) 0 else ((web.rootWindowInsets?.displayCutout?.safeInsetTop ?: 0) / resources.displayMetrics.density).toInt()
         @JavascriptInterface fun devices(): String = Hub.devices()
         @JavascriptInterface fun ask() = connect("")
         @JavascriptInterface fun connect(addr: String) = this@MainActivity.connect(addr)

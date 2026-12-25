@@ -149,6 +149,7 @@ class TeslaSession(link: Link, env: Env, private val dbc: Dbc) : Session(link, e
         fun idsFor(tab: Int) = COMMON + when (tab) {
             1 -> listOf(0x264, 0x214, 0x315, 0x395, 0x2E1, 0x201)
             2 -> listOf(0x3D2, 0x3F2, 0x212, 0x2B4, 0x2E1, 0x392)
+            3 -> listOf(0x252, 0x266, 0x108, 0x315, 0x395)
             else -> listOf(0x252, 0x266, 0x315, 0x395)
         }
     }

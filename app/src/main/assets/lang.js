@@ -19,6 +19,9 @@ const D = {
 'ЗАРЯД': ['LADUNG', 'CHARGE'], 'ЗАРЯДКА': ['LADEN', 'CHARGING'], 'СКОРОСТЬ': ['TEMPO', 'SPEED'], 'МОЩНОСТЬ': ['LEISTUNG', 'POWER'], 'РЕК.': ['REKU', 'REG.'],
 'РЕКУП.': ['REKU', 'REGEN'], 'ФОРСАЖ': ['BOOST', 'BOOST'], 'ОСТАТОК': ['RESERVE', 'RESERVE'], 'ПЕРЕГРЕВ': ['ZU HEISS', 'OVERHEAT'], 'НЕТ': ['AUS', 'OFF'],
 'ДЕНЬ': ['TAG', 'DAY'], 'НОЧЬ': ['NACHT', 'NIGHT'], 'День': ['Tag', 'Day'], 'Ночь': ['Nacht', 'Night'], 'Model 3 и Y': ['Model 3 und Y', 'Model 3 and Y'],
+/* вкладка «Приборы» */
+'Приборы': ['Anzeigen', 'Gauges'], 'Т ячеек': ['T Zellen', 'Cell temp'], 'Задний мотор': ['Motor hinten', 'Rear motor'], 'Момент сзади': ['Drehm. hinten', 'Rear torque'], 'Расход': ['Verbrauch', 'Consumption'],
+'Батарея': ['Akku', 'Battery'], 'Макс. отдача': ['Max. Abgabe', 'Max discharge'], 'Напряжение': ['Spannung', 'Voltage'], 'Скорость': ['Tempo', 'Speed'], 'Сеть 12 В': ['12-V-Netz', '12 V system'], 'Нм': ['Nm', 'Nm'], 'Вт·ч/км': ['Wh/km', 'Wh/km'],
 /* состояние связи */
 'Демо': ['Demo', 'Demo'], 'Связь': ['Online', 'Online'], 'Меню': ['Menü', 'Menu'], 'Ищу…': ['Suche…', 'Search…'], 'Спит': ['Schläft', 'Asleep'], 'Молчит': ['Stumm', 'Silent'], 'Обрыв': ['Getrennt', 'Lost'], 'Стоп': ['Stopp', 'Stop'], 'Адаптер': ['Adapter', 'Adapter'],
 'Не подключено': ['Nicht verbunden', 'Not connected'], 'Подключаюсь к адаптеру': ['Verbinde mit dem Adapter', 'Connecting to the adapter'], 'Настраиваю адаптер': ['Adapter wird eingerichtet', 'Setting up the adapter'], 'Связь есть': ['Verbunden', 'Connected'],

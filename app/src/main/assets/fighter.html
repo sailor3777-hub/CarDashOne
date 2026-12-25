@@ -31,10 +31,10 @@ button.hit,button:active{color:#111;background:var(--lamp);transform:translateY(
 main>nav{display:none!important}
 </style></head><body class="full"><main>
 <h1>CarDashOne. Истребитель</h1>
-<p>Третий скин, по приборной доске Су-27. Машина выбирается слева внизу: Tesla, Hyundai, VW, BYD, Denza, Ford или Zeekr. Листайте пальцем, стрелками или нажимайте клавиши внизу. Тумблер справа включает красный ночной подсвет. Все цифры смоделированы, они не с машины.</p>
+<p>Третий скин, по приборной доске Су-27. Машина выбирается слева внизу: Tesla, Hyundai, VW, BYD, Denza, Ford, Zeekr или Dongfeng. Листайте пальцем, стрелками или нажимайте клавиши внизу. Тумблер справа включает красный ночной подсвет. Все цифры смоделированы, они не с машины.</p>
 <nav id="nav"><button id="car">Машина: Tesla</button><button id="mode">Ночь</button><button id="pause">Пауза</button><button id="big">На весь экран</button><button id="exit">Закрыть</button></nav>
 <div id="list"><canvas role="img" aria-label="Вкладка Спидометр"></canvas><canvas role="img" aria-label="Вкладка Зарядка"></canvas><canvas role="img" aria-label="Вкладка Статистика"></canvas></div><div id="store" hidden></div>
-</main><script src="lang.js"></script><script src="live.js"></script><script>{
+</main><script src="lang.js"></script><script src="live.js"></script><script src="board.js"></script><script>{
 LIVE.skin="fighter";tr.dom(document.getElementById("list"));
 const W=1600,H=720,PI=Math.PI,Z=.3,clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),LV=window.LIVE;
 const FONT='"Roboto Condensed",sans-serif-condensed,"Arial Narrow",sans-serif',$=i=>document.getElementById(i);
@@ -49,12 +49,13 @@ let car='tesla',CA,REG,RS,PMAX,PCAP,MASS,K,NC,DT,TICKS,KWP;
    demo: [рекуперация, шкала рекуперации, шкала мощности, предел демо, масса, ячеек, знаков у температуры, мощность зарядки]
    t: третий и четвёртый столбик: [подпись, вторая строка, предел, коротко, длинно]
    stats: [подпись, число для макета, единица]; в первой группе en — DC/AC/рекуперация, tot — заряд/разряд
+   board: что показывает вкладка «Приборы», подписи и шкалы — в board.js
    групп по четыре на страницу: у кого их восемь, у того в статистике две страницы */
 const KF=[[0,0],[1.5,0],[9,108],[14,112],[21,38],[24,38],[30,134],[34,130],[43,0],[45,0]],KS=[[0,0],[1.5,0],[11,108],[15,112],[22,40],[25,40],[33,128],[36,126],[43.5,0],[45,0]];
 const own=(a,b)=>[['Charge total',a,'kWh'],['Discharge total',b,'kWh'],['DC since 19.12','312.5','kWh'],['AC since 19.12','486.1','kWh'],['Regen since 19.12','205.3','kWh']];
 const cells=(a,b,d,i,j)=>[['Cell volt max',a,'V'],['Cell volt min',b,'V'],['Cell imbalance',d,'mV'],['Cell volt max brick id',i,''],['Cell volt min brick id',j,'']];
 const CARS={
-tesla:{n:'TESLA',t:'Tesla',m:'Model 3 и Y',demo:[68,85,300,290,1900,96,1,168],ticks:[-80,-40,0,25,50,100,200,300],kwx:1390,rx:208,dc:3,k:KF,v:3.852,cv:s=>3.3+.0085*s,kwh:.75,tc:31,cool:42,
+tesla:{board:['min','max','tavg','reg','rp','rt','st','oil','cons','p','dis','u'],n:'TESLA',t:'Tesla',m:'Model 3 и Y',demo:[68,85,300,290,1900,96,1,168],ticks:[-80,-40,0,25,50,100,200,300],kwx:1390,rx:208,dc:3,k:KF,v:3.852,cv:s=>3.3+.0085*s,kwh:.75,tc:31,cool:42,
  kw:s=>s<30?168:168-(s-30)*2.4,hot:w=>[64+6*w,52+3*w],hotc:k=>[38+22*k,34+14*k],t34:[['Статор','',150,'Статор','Статор'],['Масло','',150,'Масло','Масло']],five:['ein','От зарядки','кВт·ч'],lamps:[0,1,2],dg:[6,4,4,4,6,4,4,4],en:[0,1,2],tot:[3,4],
  od:[['Odometer','84210','km'],['Discharge cycles','225.8','']],
  stats:[[['DC Charge Total','3120.4','kWh'],['AC Charge Total','8410.7','kWh'],['Regen Total','4875.2','kWh'],['Charge total','16406.3','kWh'],['Discharge total','16120.6','kWh']],
@@ -64,17 +65,17 @@ tesla:{n:'TESLA',t:'Tesla',m:'Model 3 и Y',demo:[68,85,300,290,1900,96,1,168],t
   [['BMS SOC UI','72.6','%'],['BMS SOC min','72.3','%'],['BMS SOC max','73.1','%'],['BMS SOC avg','72.9','%'],['SOH','95.2','%']],
   [['Cell temp max','31.0','°C'],['Cell temp min','28.5','°C'],['Cell temp avg','29.8','°C'],['Cell volt avg','3.852','V'],['CAC avg','204.6','Ah']],
   [['Sleep current','-203','mA'],['DC-DC output volt','13.60','V'],['DC-DC input volt','369.8','V'],['DC-DC current','18.5','A'],['Pack voltage','369.8','V']]]},
-kona:{n:'HYUNDAI',t:'Hyundai',m:'Kona 64',demo:[90,100,200,160,1760,98,0,75],ticks:[-100,-50,0,25,50,100,150,200],kwx:1306,rx:208,dc:2,step:.02,k:KS,v:3.852,cv:s=>3.3+.0085*s,kwh:.64,tc:24,cool:38,
+kona:{board:['min','max','tavg','reg','soc','d','st','oil','cons','p','dis','u'],n:'HYUNDAI',t:'Hyundai',m:'Kona 64',demo:[90,100,200,160,1760,98,0,75],ticks:[-100,-50,0,25,50,100,150,200],kwx:1306,rx:208,dc:2,step:.02,k:KS,v:3.852,cv:s=>3.3+.0085*s,kwh:.64,tc:24,cool:38,
  kw:s=>s<40?75:s<57?75-(s-40)*1.1:s<72?56-(s-57)*1.3:36-(s-72)*1.3,hot:w=>[64+6*w,52+3*w],hotc:k=>[38+22*k,34+14*k],t34:[['Мотор','',150,'Мотор','Мотор'],['Инверт.','',150,'Инверт.','Инвертор']],five:['bms','SOC BMS','%'],lamps:[0,2],dg:[6,4,4,6],en:[2,3,4],tot:[0,1],
  od:[['Odometer','71350','km'],['Discharge cycles','226.7','']],
  stats:[own('14820.4','14510.7'),[['Full Pack est.','61.4','kWh'],['Remaining est.','43.6','kWh'],['SOH','96.0','%'],['SOC','71.0','%'],['SOC BMS','67.8','%']],cells('3.84','3.82','20','41','17'),
   [['Charge total','41600.3','Ah'],['Discharge total','40760.1','Ah'],['Min deterioration','95.2','%'],['Max det. cell ID','23',''],['Min det. cell ID','64','']]]},
-id4:{n:'VW',t:'VW',m:'ID.4',demo:[110,120,250,150,2120,96,1,125],ticks:[-100,-50,0,25,50,100,150,250],kwx:1400,rx:246,dc:3,k:KS,v:3.852,cv:s=>3.3+.0085*s,kwh:.77,tc:27,cool:40,
+id4:{board:['min','max','tavg','reg','soc','d','st','oil','cons','p','dis','u'],n:'VW',t:'VW',m:'ID.4',demo:[110,120,250,150,2120,96,1,125],ticks:[-100,-50,0,25,50,100,150,250],kwx:1400,rx:246,dc:3,k:KS,v:3.852,cv:s=>3.3+.0085*s,kwh:.77,tc:27,cool:40,
  kw:s=>s<30?125:125-(s-30)*1.5,hot:()=>[27.5,30],hotc:(k,c)=>[c-(c<40?3.5:11.5),c-1],t34:[['Охл.','вход',60,'Вход','Охл. вход'],['Охл.','выход',60,'Выход','Охл. выход']],five:['bms','SOC BMS','%'],lamps:[0,2],dg:[6,4,4,4],en:[2,3,4],tot:[0,1],
  od:[['Odometer','41200','km'],['SOH','94.0','%']],
  stats:[own('9120.5','8870.2'),[['SOC','71.0','%'],['SOC BMS','69.8','%'],['Charge limit','297.5','A'],['Discharge limit','480.0','A'],['PTC heater','0.0','A']],cells('3.855','3.847','8','41','17'),
   [['Coolant in','27.5','°C'],['Coolant out','30.0','°C'],['Pump','45','%'],['DC-DC volt','14.2','V'],['DC-DC current','22.0','A']]]},
-song:{n:'BYD',t:'BYD',m:'Song Plus',demo:[90,100,200,150,1950,126,0,110],ticks:[-100,-50,0,25,50,100,150,200],kwx:1306,rx:208,dc:3,k:KS,v:3.31,cv:s=>3.2+.002*s,kwh:.72,tc:24,cool:38,
+song:{board:['min','max','tmin','tmax','soc','d','st','oil','cons','p','v','u'],n:'BYD',t:'BYD',m:'Song Plus',demo:[90,100,200,150,1950,126,0,110],ticks:[-100,-50,0,25,50,100,150,200],kwx:1306,rx:208,dc:3,k:KS,v:3.31,cv:s=>3.2+.002*s,kwh:.72,tc:24,cool:38,
  kw:s=>s<50?110:110-(s-50)*2.2,hot:()=>[30,2],hotc:(k,c)=>[c-1.3,2],t34:[['Средн.','',60,'Средн.','Т средняя'],['Разбр.','',20,'Разбр.','Разброс Т']],five:['bms','SOC BMS','%'],lamps:[],dg:[6,4,4,6],en:[2,3,4],tot:[0,1],
  od:[['Odometer','28400','km'],['Full charges','61','']],
  stats:[own('5210.0','5040.0'),[['SOC','71.0','%'],['SOC BMS','67.8','%'],['Pack temp avg','30','°C'],['Temp spread','2','°C'],['Charge sessions','212','']],
@@ -87,7 +88,7 @@ CARS.tang=kin('662.2',{m:'Tang 2022',demo:[150,200,400,380,2600,200,0,170],kwh:1
 CARS.n7=kin('556.1',{n:'DENZA',t:'Denza',m:'N7 2024',demo:[150,200,400,390,2440,168,0,150],kwh:.91,kw:s=>s<50?150:150-(s-50)*2.4});
 CARS.ford={...CARS.id4,n:'FORD',t:'Ford',m:'Explorer EV',demo:[110,120,250,250,2391,96,1,135],kw:s=>s<30?135:135-(s-30)*1.6};
 /* Zeekr: скорости и пробега в источниках нет, на их местах прочерки. */
-const zeekr=(m,volt,cells,x)=>({...CARS.song,n:'ZEEKR',t:'Zeekr',m,v:3.852,cv:s=>3.3+.0085*s,tc:27,cool:40,dg:[6,4,4,4],od:[['Odometer','28400','km'],['SOH','94.0','%']],
+const zeekr=(m,volt,cells,x)=>({...CARS.song,board:['min','max','tmin','tmax','soc','d','st','oil','p','u'],n:'ZEEKR',t:'Zeekr',m,v:3.852,cv:s=>3.3+.0085*s,tc:27,cool:40,dg:[6,4,4,4],od:[['Odometer','28400','km'],['SOH','94.0','%']],
  stats:[own('5210.0','5040.0'),[['SOC','71.0','%'],['SOC BMS','69.7','%'],['SOH','94.0','%'],['Pack temp avg','30','°C'],['Temp spread','2','°C']],
   [['Cell volt max','3.855','V'],['Cell volt min','3.849','V'],['Cell imbalance','6','mV'],['Cell volt avg','3.852','V'],['Pack voltage',volt,'V']],
   [['Pack current','12.0','A'],['Cells in series',cells,''],['Cell temp max','31','°C'],['Cell temp min','29','°C'],['12 V battery','14.1','V']]],...x});
@@ -95,6 +96,8 @@ CARS.z009=zeekr('009','423.7','110',{demo:[150,200,400,400,2830,110,0,200],ticks
 const SEAS={ticks:[-200,-100,0,100,200,400,600,800],kwh:.7,kw:s=>s<50?400:400-(s-50)*5.5};
 CARS.z8x=zeekr('8X','847.4','220',{demo:[200,200,800,600,2740,220,0,400],...SEAS});
 CARS.z9x=zeekr('9X','847.4','220',{demo:[200,200,800,600,3000,220,0,400],...SEAS});
+/* Dongfeng Nammi 06, он же Vigo и Evolute i-JOY 2: только стандартный OBD. Ячеек и температур в нём нет, на их местах прочерки. */
+CARS.nammi=zeekr('Nammi 06','317.8','96',{n:'DONGFENG',t:'Dongfeng',board:['v','soc','p','u','cons','aux'],demo:[70,100,200,135,1975,96,0,81],v:3.31,cv:s=>3.2+.002*s,tc:24,cool:38,kwh:.52,kw:s=>s<50?81:81-(s-50)*1.6});
 /* страницы статистики */
 let PG=0;const pages=()=>CA.stats.length/4,pageMark=()=>pages()>1?`${PG+1}/${pages()} ›`:'';
 /* выбор машины: общий для обоих скинов */
@@ -142,7 +145,7 @@ function chip(c,x,y,s,r){const p=[],n=9+r()*5|0,st=.5+r()*.5;for(let i=0;i<n;i++
 /* ---------- компоновка ---------- */
 const BIG=[800,318,282],LFT=[250,222,188],TAPE=[1110,26,96,590],BOT=[12,632,1576,80];
 const TEMP=[[[1312,106,74],[1494,106,74],[1312,322,74],[1494,322,74]],[[1232,120,86],[1462,120,86],[1232,362,86],[1462,362,86]]];
-const KEY=[24,642,348,58],SWB=[1330,642,246,58],TABS=['Спидометр','Зарядка','Статистика'],tabX=i=>570+i*190;
+const KEY=[24,642,348,58],SWB=[1330,642,246,58],TABS=['Спидометр','Зарядка','Статистика','Приборы'],tabX=i=>570+i*190;
 const LAMP=[[44,98],[148,126],[280,98],[384,100]],LY=438,LH=46;
 /* окно счётчика: [ключ, подпись, разрядов, знаков после точки, x, y, ширина знака, высота] */
 const ww=(n,d,w)=>n*w+(d?w*.36:0);
@@ -313,13 +316,13 @@ function flip(){PG=(PG+1)%pages();carData();drop(2);all()}
 function setCar(id,first){if(LV){if(first)LV.car=id;else if(!LV.setCar(id))return}else if(!first)try{localStorage.setItem('cc-car',id)}catch{}
   car=id;PG=0;carData();PT.length=0;cs.forEach((_,i)=>drop(i));$('car').textContent='Машина: '+CA.t;if(!first)kflash=performance.now()+180;all()}
 const go=(i,now)=>{cur=clamp(i,0,2);list.scrollTo({left:cur*list.clientWidth,behavior:now||still?'auto':'smooth'})};
-let sw=0,st;list.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(()=>{if(sw==list.clientWidth)cur=Math.round(list.scrollLeft/sw)},120)});
+let sw=0,st;list.addEventListener('scroll',()=>{clearTimeout(st);st=setTimeout(()=>{if(sw&&sw==list.clientWidth)cur=Math.round(list.scrollLeft/sw)},120)});
 const loop=t=>{if(LV)LV.tab(cur);if(run)time=(time+Math.min(.1,(t-last)/1000))%3600;last=t;if(!Q.has('t')||LV)all();requestAnimationFrame(loop)};
 const label=()=>$('pause').textContent=run?'Пауза':'Пуск';
 let tm;const show=()=>{$('nav').classList.add('on');clearTimeout(tm);tm=setTimeout(()=>$('nav').classList.remove('on'),3000)};
 const size=f=>{document.body.classList.toggle('full',f);requestAnimationFrame(()=>go(cur,1))};
 const exit=()=>{size(false);if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})};
-cs.forEach(cv=>cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;if(y>628){if(x>1290)return set(mode=='night'?'day':'night');if(x<380){kflash=performance.now()+180;return openCars()}if(x<565){if(LV)return LV.open()}else{const i=Math.floor((x-565)/190);if(i==2&&cur==2&&pages()>1)return flip();if(i<3)return go(i)}}else if(cv==cs[2]&&pages()>1)return flip();if(full()&&!LV)show()}));
+cs.forEach(cv=>cv.addEventListener('click',e=>{const r=cv.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*W,y=(e.clientY-r.top)/r.height*H;if(y>628){if(x>1325)return set(mode=='night'?'day':'night');if(x<380){kflash=performance.now()+180;return openCars()}if(x<565){if(LV)return LV.open()}else{const i=Math.floor((x-565)/190);if(i==2&&cur==2&&pages()>1)return flip();if(i==3)return BOARD.open();if(i<3)return go(i)}}else if(cv==cs[2]&&pages()>1)return flip();if(full()&&!LV)show()}));
 document.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{b.classList.add('hit');setTimeout(()=>b.classList.remove('hit'),180);
   if(b.id=='car')openCars();if(b.id=='mode')set(mode=='night'?'day':'night');if(b.id=='pause'){run=!run;label()}if(b.id=='big'){size(true);show();document.documentElement.requestFullscreen?.().catch(()=>{})}if(b.id=='exit')exit()}));
 addEventListener('keydown',e=>{if(e.key=='Escape'&&full()&&!LV)exit();if(e.key=='ArrowLeft')go(cur-1);if(e.key=='ArrowRight')go(cur+1)});
@@ -327,6 +330,7 @@ const io=new IntersectionObserver(es=>es.forEach(e=>{const i=cs.indexOf(e.target
 const ro=new ResizeObserver(()=>{if(sw!=list.clientWidth){sw=list.clientWidth;go(cur,1)}all()});label();
 let c0=LV?LV.car0:'tesla';if(!LV)try{c0=localStorage.getItem('cc-car')||c0}catch{}c0=Q.get('car')||c0;setCar(CARS[c0]?c0:'tesla',1);
 set(mode);go(+(Q.get('s')||0),1);vis.add(cur);all();cs.forEach(c=>io.observe(c));ro.observe(list);requestAnimationFrame(loop);
+BOARD.init({skin:'fighter',ca:()=>CA,go,cars:openCars,mode:()=>set(mode=='night'?'day':'night')});
 /* остальные вкладки готовим заранее, чтобы листалось без рывка */
 [1,2,0].forEach((i,k)=>setTimeout(()=>{if(!lay[i])draw(i)},500+k*350));
 Promise.allSettled([500,700].map(w=>document.fonts.load(`${w} 30px "Roboto Condensed"`,'Скорость 0123'))).then(()=>{cs.forEach((_,i)=>drop(i));all()});

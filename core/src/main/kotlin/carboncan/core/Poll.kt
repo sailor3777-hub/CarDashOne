@@ -4,11 +4,12 @@ package carboncan.core
 enum class Car(val id: String, val profile: String?) {
     TESLA("tesla", null), KONA("kona", "hyundai-kona-64.json"), ID4("id4", "vw-id4.json"), SONG("song", "byd-song-plus.json"),
     TANG("tang", "byd-tang.json"), N7("n7", "byd-denza-n7.json"), FORD("ford", "ford-explorer-ev.json"),
-    Z009("z009", "zeekr-009.json"), Z8X("z8x", "zeekr-8x.json"), Z9X("z9x", "zeekr-9x.json");
+    Z009("z009", "zeekr-009.json"), Z8X("z8x", "zeekr-8x.json"), Z9X("z9x", "zeekr-9x.json"),
+    NAMMI("nammi", "dongfeng-nammi-06.json");
     /** Song Plus, Tang и Denza N7: одни и те же запросы и голоса шины. */
     val byd get() = this == SONG || this == TANG || this == N7
-    /** Батарея Geely SEA: адрес и номера как у Zeekr 001. */
-    val zeekr get() = this == Z009 || this == Z8X || this == Z9X
+    /** Zeekr и Nammi: признака зарядки не знаем, судим по току; масштаб напряжения тоже проверяем. */
+    val blind get() = this == Z009 || this == Z8X || this == Z9X || this == NAMMI
     companion object { fun of(id: String?) = entries.firstOrNull { it.id == id } ?: TESLA }
 }
 

@@ -1,4 +1,4 @@
-"""Профили машин, которые надо опрашивать. Создаёт profiles/vw-id4.json, ford-explorer-ev.json, byd-*.json и zeekr-*.json."""
+"""Профили машин, которые надо опрашивать. Создаёт profiles/vw-id4.json, ford-explorer-ev.json, byd-*.json, zeekr-*.json и dongfeng-nammi-06.json."""
 import copy,json,pathlib
 R=pathlib.Path(__file__).resolve().parent.parent/'profiles'
 def S(id,label,at,n=1,k=1,o=0,u='',signed=False,le=False,bit=None,when=None,ev='two-sources',need=None):
@@ -104,8 +104,11 @@ std=dict(id='obd-standard',name='Стандартный OBD, режим 01',note
  P('0146',30000,S('ambient_t','Воздух снаружи, только для лога',0,o=-40,u='C')),
  P('012F',60000,S('fuel','Топливо, только для лога',0,k=100/255,u='%'))],
  sources=['https://github.com/OBDb/SAEJ1979'])
+# Своих запросов нет: в открытых источниках не названы ни адреса, ни номера. Появятся из журнала с машины — добавить в requests.
+nammi=dict(id='dongfeng-nammi-06',name='Dongfeng Nammi 06 (Vigo, Evolute i-JOY второго поколения)',bus='CAN 11 bit, 500 kbit/s',note='Адреса и номера запросов этой машины в источниках не найдены, поэтому сразу спрашиваем стандартный OBD, режим 01. Что из него отдаст машина, не известно. Всё проверить на машине.',
+ requests=[],fallback='obd-standard.json',sources=['https://www.drive2.ru/l/744589000525757033/ (числа с дилерского сканера, кодов запросов нет)','https://en.wikipedia.org/wiki/Nammi_06'])
 if __name__=='__main__':
-    for p in (vw,ford,byd,tang,n7,*zeekrs,std):(R/(p['id']+'.json')).write_text(json.dumps(p,ensure_ascii=False,indent=1),'utf-8',newline='\n')
+    for p in (vw,ford,byd,tang,n7,*zeekrs,nammi,std):(R/(p['id']+'.json')).write_text(json.dumps(p,ensure_ascii=False,indent=1),'utf-8',newline='\n')
     k=json.loads((R/'hyundai-kona-64.json').read_text('utf-8'))
     for r in k['requests']:
         g=r.pop('group',None)

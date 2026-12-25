@@ -151,6 +151,22 @@ class CoreTest {
         assertEquals(8, s.size); assertTrue("пустые строки: $s", s.flatten().all { it != null }); assertEquals(listOf(205.8, 203.4, 2.4, 12.0, 57.0), s[3].map { Math.round(it!! * 10) / 10.0 }); assertEquals(145.0, s[4][4]!!, .01); assertEquals(-203.0, s[7][0]!!, .01)
         assertEquals(84210.0, (q.model.state()["od"] as List<*>)[0] as Double, .01); save("tesla-2", q, Car.TESLA)
     }
+    @Test fun `Tesla вкладка Приборы`() {
+        for (stn in listOf(true, false)) {
+            val r = Rig(Car.TESLA, Car.TESLA, stn, dbc); r.tab = 3; r.run(5.0); assertTrue("0x108 не слушаем", r.link.sent.any { it.startsWith("STFAP108") || it == "ATCRA108" })
+            r.run(24.0); val w = r.world(Car.TESLA)
+            assertEquals(29.8, r.num("tavg")!!, .3); assertEquals(290.0, r.num("dis")!!, .1); assertEquals(68.0, r.num("reg")!!, .1); assertNotNull(r.num("st")); assertNotNull(r.num("oil"))
+            if (stn) { assertEquals(w.p, r.num("rp")!!, 5.0); assertTrue("момент ${r.num("rt")}", r.num("rt")!! > 500); save("tesla-3", r, Car.TESLA) }
+        }
+    }
+    @Test fun `расход за последний километр`() {
+        val c = FakeClock(); val e = Env(c, Store(c), Status()); val m = Model(Car.TESLA, e, Counters())
+        fun go(sec: Int, kmh: Double, amps: Double) = repeat(sec * 10) { c.sleep(100); e.store.put("DI_vehicleSpeed", kmh); e.store.put("BattVoltage132", 400.0); e.store.put("SmoothBattCurrent132", amps); m.tick() }
+        go(3, 72.0, 36.0); assertNull(m.state()["cons"])                                  // 60 м: ещё рано
+        go(60, 72.0, 36.0); assertEquals(200.0, m.state()["cons"] as Double, .5)          // 14.4 кВт на 72 км/ч
+        go(60, 0.0, 10.0); assertEquals(200.0, m.state()["cons"] as Double, .5)           // стоянка не считается
+        go(60, 72.0, -18.0); assertEquals(-100.0, m.state()["cons"] as Double, .5)        // прежний километр вытеснен
+    }
     @Test fun `Tesla заряд без буфера, оба вида 0x352, пустые страницы не стирают ёмкость`() {
         // числа со скриншота владельца
         val c = FakeClock(); val st = Store(c); val m = Model(Car.TESLA, Env(c, st, Status()), Counters()); val t = TeslaDecoder(dbc)
@@ -322,6 +338,19 @@ class CoreTest {
         assertTrue(own.link.sent.none { it.startsWith("01") })                                         // отвечала на свои: стандартный OBD не нужен
         assertNull(PollProfile.load(Car.Z009).standard); assertNull(PollProfile.load(Car.KONA).standard)
     }
+    @Test fun `Nammi 06 сразу читаем по стандартному OBD`() {
+        val n = PollProfile.load(Car.NAMMI); assertTrue(n.requests.isEmpty()); assertNotNull(n.standard)
+        for (tx in listOf("7DF", "18DB33F1")) {
+            val r = Rig(Car.NAMMI, Car.NAMMI, false, dbc); r.link.standard = tx; r.run(40.0)
+            assertEquals(Phase.LIVE, r.env.status.phase); assertEquals(71.0, r.num("soc")!!, .3); assertEquals(r.world(Car.NAMMI).u, r.num("u")!!, 15.0); assertEquals(14.1, r.num("aux")!!, .01)
+            assertNotNull(r.num("v")); assertNotNull(r.num("p")); assertNull(r.num("d")); assertNull(r.num("tmax")); assertTrue(asked(r).all { it.startsWith("01") })
+            if (tx == "7DF") { save("nammi-0", r, Car.NAMMI); save("nammi-2", r, Car.NAMMI); save("nammi-3", r, Car.NAMMI) }
+            r.link.carOn = false; r.run(90.0); assertEquals(Phase.SLEEP, r.env.status.phase); r.link.carOn = true; r.run(30.0); assertEquals(Phase.LIVE, r.env.status.phase)
+        }
+        val q = Rig(Car.NAMMI, Car.NAMMI, false, dbc); q.tab = 1; q.run(90.0); assertEquals(true, q.model.state()["charging"]); assertTrue(q.model.counters.dc > .5); assertEquals(0.0, q.model.counters.regen, 1e-9); save("nammi-1", q, Car.NAMMI)
+        val m = Rig(Car.NAMMI, Car.NAMMI, false, dbc); m.link.standard = null; m.run(50.0); assertEquals(Phase.SILENT, m.env.status.phase); assertTrue(m.env.status.journal().any { it.startsWith("7DF 0100 → ") })
+        val g = CommandGuard(n); g.check("ATSH7DF"); g.check("0100"); refused(g, "04", "0902", "1003", "22F190", "224801", "ATSH7E0", "ATSHD01635")
+    }
     @Test fun `стандартный OBD не расширяет права`() {
         val g = CommandGuard(PollProfile.load(Car.Z8X))
         refused(g, "0100", "010D"); g.check("ATSH7DF"); g.check("0100"); g.check("019A")
@@ -370,7 +399,7 @@ class CoreTest {
         val c = FakeClock(); val s = Store(c); s.put("x", 5.0); assertEquals(5.0, s["x"]!!, 0.0); c.t += 31_000; assertNull(s["x"])
     }
     @Test fun `показания остаются без связи и после перезапуска, живые величины гаснут`() {
-        val live = setOf("v", "p", "kw", "charging", "mode")
+        val live = setOf("v", "p", "kw", "rp", "rt", "charging", "mode")
         for (car in Car.entries) {
             val r = Rig(car, car, car == Car.TESLA, dbc); r.run(40.0); val before = r.model.state()
             assertNotNull("$car", before["soc"]); assertNotNull("$car", before["u"])

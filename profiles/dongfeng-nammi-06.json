@@ -1,0 +1,12 @@
+{
+ "id": "dongfeng-nammi-06",
+ "name": "Dongfeng Nammi 06 (Vigo, Evolute i-JOY второго поколения)",
+ "bus": "CAN 11 bit, 500 kbit/s",
+ "note": "Адреса и номера запросов этой машины в источниках не найдены, поэтому сразу спрашиваем стандартный OBD, режим 01. Что из него отдаст машина, не известно. Всё проверить на машине.",
+ "requests": [],
+ "fallback": "obd-standard.json",
+ "sources": [
+  "https://www.drive2.ru/l/744589000525757033/ (числа с дилерского сканера, кодов запросов нет)",
+  "https://en.wikipedia.org/wiki/Nammi_06"
+ ]
+}
